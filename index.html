@@ -804,7 +804,7 @@ function dayDiff(d){var t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)
 function rowsOf(p){if(!p)return [];if(p.values)return p.values;if(p.content&&p.content.values)return p.content.values;return [];}
 function idFrom(v){if(!v)return "";var m=String(v).trim().match(/^(IT-\d{3,5})/i);return m?m[1].toUpperCase():String(v).trim();}
 function azName(id){if(!D.az)return id;for(var i=0;i<D.az.length;i++){if(D.az[i][0]===id)return D.az[i][2]||id;}return id;}
-function azRow(id){if(!D.az)return -1;for(var i=0;i<D.az.length;i++){if(D.az[i][0]===id)return i+2;}return -1;}
+function azRow(id){if(!D.az||!id)return -1;for(var i=0;i<D.az.length;i++){if(D.az[i][0]===id)return i+2;}return -1;}
 
 /* ---------- routing ---------- */
 var views=["cerca","oggi","reti","incontro","partner","report","obiettivi","attivita","opportunita","demo","aziende"];
@@ -1702,7 +1702,7 @@ function renderMyDay(){var box=$("mdBox");if(!box)return;box.textContent="";
   box.appendChild(det);});}
 if(typeof ymd!=="function"){window.ymd=function(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};}
 $("md-att").addEventListener("click",function(){location.hash="#attivita";setTimeout(function(){$("att-az").focus();},60);});
-$("md-train").addEventListener("click",function(){var ia=internalAz();$("att-az").value=ia;$("att-tipo").value="Formazione / onboarding";$("att-data").value=today();location.hash="#attivita";setTimeout(function(){$("att-risultato").focus();},60);});
+$("md-train").addEventListener("click",function(){$("att-az").value="";$("att-tipo").value="Formazione / onboarding";$("att-data").value=today();location.hash="#attivita";setTimeout(function(){$("att-risultato").focus();},60);});
 $("md-plan").addEventListener("click",function(){$("planNew").open=true;$("planNew").scrollIntoView({behavior:"smooth",block:"start"});setTimeout(function(){$("pl-az").focus();},300);});
 
 /* ---------- agenda e trasferte ---------- */
@@ -2158,7 +2158,7 @@ function planRows(az){return (D.att||[]).map(function(r,i){return {r:r,row:i+2};
 function planTitle(r){return r[6]||r[5]||"Da fare";}
 async function mirrorNext(az,extra,skipId){var ar=azRow(az);if(ar<0)return;var c=planRows(az).filter(function(x){return x.r[0]!==skipId;}).map(function(x){return {t:planTitle(x.r),d:parseIt(x.r[1])};});if(extra)c.push(extra);c=c.filter(function(z){return z.d;}).sort(function(a,b){return a.d-b.d;});
  var a=azById(az)||[];if(c.length)await write("Aziende!P"+ar+":Q"+ar,[c[0].t,toIso(c[0].d.toLocaleDateString("it-IT"))]);else if(a[16])await write("Aziende!P"+ar+":Q"+ar,["",""]);}
-function oppAuto(az){var op=oppRows(az).filter(function(z){return isOppOpen(z.r);});return op.length===1?op[0].r[0]:"";}
+function oppAuto(az){if(!az)return "";var op=oppRows(az).filter(function(z){return isOppOpen(z.r);});return op.length===1?op[0].r[0]:"";}
 function todoItems(){var out=[];planRows().forEach(function(x){var r=x.r;var d=parseIt(r[1]);if(!d)return;out.push({src:"att",row:x.row,id:r[0],d:d,title:planTitle(r),who:r[3]||azName(r[2]),az:r[2],opp:r[15],con:r[4],tipo:r[5]});});return out.sort(function(a,b){return a.d-b.d;});}
 var closeCtx=null;
 function openClose(x){closeCtx=x;var f=$("fAtt");f.reset();$("att-data").value=today();$("att-resp").value=ME();
@@ -2172,13 +2172,13 @@ function setEsito(v){$("att-esito").value=v;Array.prototype.forEach.call($("att-
  fill("att-nexttipo",L.tipo);$("att-nexttipo").value="Telefonata";})();
 $("fAtt").addEventListener("submit",async function(ev){ev.preventDefault();var btn=$("att-save"),m=$("att-msg");
  if(!mcp){busy(btn,m,false,"La Base non è disponibile in questa vista.",true);return;}
- var ra=resolveAz($("att-az").value);var isNew=!!(ra.err&&/^Nessuna azienda/.test(ra.err)&&$("att-new").style.display!=="none");if(ra.err&&!isNew){busy(btn,m,false,ra.err,true);return;}var az=ra.id;var created="";
+ var intAct=OBI_INT.indexOf($("att-tipo").value)>=0&&!$("att-az").value.trim();var ra=intAct?{id:""}:resolveAz($("att-az").value);var isNew=!intAct&&!!(ra.err&&/^Nessuna azienda/.test(ra.err)&&$("att-new").style.display!=="none");if(ra.err&&!isNew){busy(btn,m,false,ra.err,true);return;}var az=ra.id;var created="";
  var nx=$("att-next").value.trim(),nd=$("att-nextdata").value;if((nx&&!nd)||(!nx&&nd)){busy(btn,m,false,nx?"Indica quando fare il prossimo passo (o cancellalo).":"Scrivi cosa fare il "+fmtIt(nd)+" (o cancella la data).",true);return;}
  if(!$("att-esito").value&&!$("att-risultato").value.trim()){busy(btn,m,false,"Scrivi almeno com'è andata o cosa è emerso.",true);return;}
  var fk=(isNew?"N|"+$("att-az").value:az)+"|"+$("att-data").value+"|"+$("att-tipo").value;
  if(btn.dataset.force!==fk){var warn="";
   if(isNew){var k=azKey($("att-az").value),sim=(D.az||[]).filter(function(r){var x=azKey(r[2]);return r[0]&&x&&k&&(x===k||(Math.min(x.length,k.length)>=5&&(x.indexOf(k)>=0||k.indexOf(x)>=0)));});if(sim.length)warn="Forse l'azienda esiste già: "+sim.slice(0,3).map(function(r){return r[2]+" ("+r[0]+")";}).join(", ")+".";}
-  else if(!(closeCtx&&closeCtx.az===az)){var sd=await sameDayAct(az,$("att-data").value,$("att-tipo").value);if(sd)warn="C'è già "+sd+" ("+$("att-tipo").value+") per "+azName(az)+" in questo giorno.";else{var td=(D.att||[]).filter(function(r){return r[0]&&r[2]===az&&r[13]==="No";});if(td.length)warn="Per "+azName(az)+" c'è già un'attività da fare ("+td[0][0]+": "+(td[0][6]||td[0][5])+"): se è questa, chiudila dall'agenda invece di crearne una nuova.";}}
+  else if(az&&!(closeCtx&&closeCtx.az===az)){var sd=await sameDayAct(az,$("att-data").value,$("att-tipo").value);if(sd)warn="C'è già "+sd+" ("+$("att-tipo").value+") per "+azName(az)+" in questo giorno.";else{var td=(D.att||[]).filter(function(r){return r[0]&&r[2]===az&&r[13]==="No";});if(td.length)warn="Per "+azName(az)+" c'è già un'attività da fare ("+td[0][0]+": "+(td[0][6]||td[0][5])+"): se è questa, chiudila dall'agenda invece di crearne una nuova.";}}
   if(warn){btn.dataset.force=fk;busy(btn,m,false,warn+" Se vuoi comunque registrarla premi di nuovo Salva.",true);return;}}
  btn.dataset.force="";
  busy(btn,m,true,"Salvataggio…");var ctx=(closeCtx&&ra.id&&closeCtx.az===ra.id)?closeCtx:null;
