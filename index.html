@@ -1702,7 +1702,7 @@ function renderMyDay(){var box=$("mdBox");if(!box)return;box.textContent="";
   box.appendChild(det);});}
 if(typeof ymd!=="function"){window.ymd=function(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};}
 $("md-att").addEventListener("click",function(){location.hash="#attivita";setTimeout(function(){$("att-az").focus();},60);});
-$("md-train").addEventListener("click",function(){$("att-az").value="";$("att-tipo").value="Formazione / onboarding";$("att-data").value=today();location.hash="#attivita";setTimeout(function(){$("att-risultato").focus();},60);});
+$("md-train").addEventListener("click",function(){$("att-az").value=internalAz();try{initAttRd();}catch(e){}$("att-tipo").value="Formazione / onboarding";$("att-data").value=today();location.hash="#attivita";setTimeout(function(){$("att-risultato").focus();},60);});
 $("md-plan").addEventListener("click",function(){$("planNew").open=true;$("planNew").scrollIntoView({behavior:"smooth",block:"start"});setTimeout(function(){$("pl-az").focus();},300);});
 
 /* ---------- agenda e trasferte ---------- */
