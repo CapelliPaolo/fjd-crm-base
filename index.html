@@ -188,6 +188,14 @@ a{color:var(--accent-ink)}
 .dayg .tcount{font-size:.82rem;color:var(--muted,#666)}
 .dayg .item{margin-top:6px}
 #dr-ai,#rp-ai,#keaPackBtn,#keaPackBtn+.hint{display:none!important}
+.openbox{border:1px solid var(--line,#d8dde3);border-radius:10px;padding:10px 12px;margin:4px 0 12px;display:grid;gap:8px;background:var(--card,#fff)}
+.openbox .ob-h{font-weight:600}
+.openbox .ob-row{display:grid;gap:4px;padding:6px 0;border-top:1px dashed var(--line,#e3e6ea)}
+.openbox .ob-row:first-of-type{border-top:0}
+.openbox .ob-opt{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer;font-weight:400}
+.openbox .ob-opt input{width:auto;margin:0}
+.openbox .ob-late{color:#b42318;font-weight:600}
+.openbox .ob-hint{font-size:.85em;opacity:.75}
 </style>
 </head>
 <body>
@@ -334,6 +342,7 @@ a{color:var(--accent-ink)}
       <div class="msg closing" id="att-closing" style="display:none"></div>
       <form id="fAtt">
         <label for="att-az">Azienda<input id="att-az" data-ac="az" autocomplete="off" required placeholder="Scrivi il nome, es. Tomasi"></label>
+        <div id="att-open" class="openbox" style="display:none"></div>
         <div class="msg" id="att-new" style="display:none">
           <p style="margin:0 0 10px"><strong id="att-new-t"></strong></p>
           <div class="row">
@@ -366,13 +375,16 @@ a{color:var(--accent-ink)}
         </label>
         <label for="att-risultato">Cosa è emerso<textarea id="att-risultato" placeholder="Fatti, richieste, impegni presi"></textarea></label>
         <div class="nextbox">
-          <strong>Prossimo passo <span class="hint">(facoltativo)</span></strong>
+          <strong>Prossimi passi <span class="hint">(facoltativi, anche più di uno)</span></strong>
           <div class="row">
             <label for="att-next">Cosa<input id="att-next" placeholder="Es. Richiamare per data demo"></label>
             <label for="att-nexttipo">Tipo<select id="att-nexttipo"></select></label>
             <label for="att-nextdata">Quando<input id="att-nextdata" type="date"></label>
+            <label for="att-nextora">Ora <span class="hint">(se è un appuntamento)</span><input id="att-nextora" type="time"></label>
           </div>
           <div class="chips" id="att-quick"></div>
+          <div id="att-next-extra" style="display:grid;gap:10px;margin-top:10px"></div>
+          <button type="button" class="small ghost" id="att-next-add" style="margin-top:8px">+ Aggiungi un altro passo</button>
         </div>
         <div id="att-rd"></div>
         <details id="att-more"><summary>Altri dettagli</summary>
@@ -778,6 +790,7 @@ var L={
  areeTema:["Marketing","Dealer","Supporto FJD","Criticità","Altro"],
  prioTema:["Alta","Media","Bassa"],
  tipo:["Telefonata","Email","Call di qualifica","Visita dealer","Visita utilizzatore","Sopralluogo","Demo / prova","Offerta","Negoziazione","Onboarding dealer","Escalation assistenza","Richiesta personalizzazione","Fiera / evento","Formazione / onboarding","Riunione interna FJD","Altro"],
+ next:["Telefonata","Video call","Email","Incontro","Sopralluogo","Demo / prova","Offerta","Consegna","Avviamento macchine","Formazione / onboarding","Altro"],
  esito:["Impegno ottenuto","Impegno parziale","Nessun impegno","Annullata"],
  stato:["Da verificare","Verificato","Da contattare","Contattato","Appuntamento fissato","Demo da pianificare","Demo fatta","Interessato","In trattativa","Firmato / cliente","In pausa","Scartato"],
  canale:["Diretto","Dealer"],
@@ -913,6 +926,7 @@ function card(id){
  var dn=el("details");dn.appendChild(el("summary",null,"+ Aggiungi contatto"));dn.appendChild(contactForm(id,r[2],null,null));s1.appendChild(dn);
  if(r[10]&&/^https:\/\//.test(r[10])){var a=el("a",null,"Sito web");a.href=r[10];a.target="_blank";a.rel="noopener";s1.appendChild(a);}
  it.appendChild(s1);
+ var tdl=openToDos(id);if(tdl.length){var s0=el("div","sec");s0.appendChild(el("h3",null,"Da fare ("+tdl.length+")"));tdl.forEach(function(x){var di=dueInfo(x.d);var d0=el("div","item act");var h0=el("div","h");h0.appendChild(el("strong",null,x.title));h0.appendChild(el("span","pill "+(di.late?"crit":"warn"),di.t));d0.appendChild(h0);d0.appendChild(el("div","meta",[x.tipo,x.con,x.id].filter(Boolean).join(" · ")));d0.appendChild(todoActions(x));s0.appendChild(d0);});it.appendChild(s0);}
  var s2=el("div","sec");s2.appendChild(el("h3",null,"Attività ("+b.att.length+")"));
  if(!b.att.length)s2.appendChild(el("div","meta","Nessuna attività."));
  function actRow(a){var cls=a[8]==="Impegno ottenuto"?"ok":a[8]==="Nessun impegno"||a[8]==="Annullata"?"crit":a[8]?"part":"";var d=el("div","item act "+cls);
@@ -930,7 +944,7 @@ function card(id){
  it.appendChild(s3);
  var s4=el("div","sec");s4.appendChild(editAzienda(id,r,b.row));it.appendChild(s4);
  var acts=el("div","actions");var sl=schedaLink(r);if(sl)acts.appendChild(sl);else acts.appendChild(el("span","meta","Scheda non ancora creata: chiedila a Claude."));
- var b1=el("button","small","Registra attività");b1.type="button";b1.addEventListener("click",function(){$("att-az").value=id+" · "+(r[2]||"");location.hash="#attivita";$("att-contatto").focus();});
+ var b1=el("button","small","Registra attività");b1.type="button";b1.addEventListener("click",function(){$("att-az").value=id+" · "+(r[2]||"");cancelClose();openBoxAz="";renderOpenBox();location.hash="#attivita";$("att-contatto").focus();});
  var b2=el("button","small ghost","Nuova opportunità");b2.type="button";b2.addEventListener("click",function(){$("op-az").value=id+" · "+(r[2]||"");$("oppDetails").open=true;location.hash="#opportunita";$("op-nome").focus();});
  var b4=el("button","small ghost","Fissa appuntamento");b4.type="button";b4.addEventListener("click",function(){$("ap-az").value=id+" · "+(r[2]||"");prefillApp(id);$("appDetails").open=true;location.hash="#oggi";$("ap-tipo").focus();});acts.appendChild(b4);
  var b3=el("button","small ghost","Pianifica demo");b3.type="button";b3.addEventListener("click",function(){$("de-az").value=id+" · "+(r[2]||"");openDemoPanel("demoDetails");dePrefill();});var b5=el("button","small ghost","Interesse demo");b5.type="button";b5.addEventListener("click",function(){$("rq-az").value=id+" · "+(r[2]||"");openDemoPanel("rdNew");});
@@ -1331,7 +1345,7 @@ $("fTema").addEventListener("submit",async function(ev){
 
 /* ---------- render ---------- */
 function fillSeg(){["nl-seg","op-seg"].forEach(function(i){var s=$(i);if(!s)return;var cur=s.value;s.textContent="";segNames().forEach(function(n){var o=el("option",null,n||"—");o.value=n;s.appendChild(o);});s.value=cur;});var t=$("sg-tipo");if(t&&!t.options.length)L.segTipo.forEach(function(n){t.appendChild(el("option",null,n));});}
-function renderAll(){try{renderRd();if($("demoDetails")&&$("demoDetails").open)deRd();}catch(e){}fillSeg();hayCache=null;renderAgenda();renderReti();renderPartner();renderTemi();fillTemi();renderReport();try{renderDaily();}catch(e){}if(location.hash==='#incontro')renderIncontro();if(location.hash==='#cerca')renderCerca();try{renderMyDay();}catch(e){}renderOggi();renderAvvio();renderAtt();renderOpp();renderDemo();renderAz();renderLists();}
+function renderAll(){try{renderOpenBox();}catch(e){}try{renderRd();if($("demoDetails")&&$("demoDetails").open)deRd();}catch(e){}fillSeg();hayCache=null;renderAgenda();renderReti();renderPartner();renderTemi();fillTemi();renderReport();try{renderDaily();}catch(e){}if(location.hash==='#incontro')renderIncontro();if(location.hash==='#cerca')renderCerca();try{renderMyDay();}catch(e){}renderOggi();renderAvvio();renderAtt();renderOpp();renderDemo();renderAz();renderLists();}
 function renderLists(){
  try{attCon();}catch(e){}
  if(D.az){var dl=$("dlAz");if(dl.childElementCount!==D.az.length){dl.textContent="";D.az.forEach(function(r){if(!r[0])return;var o=document.createElement("option");o.value=r[0]+" · "+(r[2]||"");dl.appendChild(o);});}}
@@ -2163,22 +2177,46 @@ function todoItems(){var out=[];planRows().forEach(function(x){var r=x.r;var d=p
 var closeCtx=null;
 function openClose(x){closeCtx=x;var f=$("fAtt");f.reset();$("att-data").value=today();$("att-resp").value=ME();
  $("att-az").value=x.az+" · "+azName(x.az);$("att-contatto").value=x.con||"";$("att-tipo").value=L.tipo.indexOf(x.tipo)>=0?x.tipo:"Telefonata";$("att-opp").value=x.opp||"";$("att-obiettivo").value=x.title||"";setEsito("");
- var b=$("att-closing");b.textContent="";b.appendChild(el("span",null,"Stai chiudendo: "+x.title+" · "+(x.who||azName(x.az))+" (prevista il "+x.d.toLocaleDateString("it-IT")+")"));var u=el("button","small ghost","Non chiudere");u.type="button";u.addEventListener("click",cancelClose);b.appendChild(u);b.style.display="";
+ $("att-closing").style.display="none";openBoxAz="";renderOpenBox();
  $("att-title").textContent="Com'è andata?";initAttRd();location.hash="#attivita";setTimeout(function(){var s=$("att-esito-seg").querySelector("button");if(s)s.focus();},60);}
-function cancelClose(){closeCtx=null;$("att-closing").style.display="none";$("att-title").textContent="Registra un'attività svolta";}
+function cancelClose(){closeCtx=null;$("att-closing").style.display="none";$("att-title").textContent="Registra un'attività svolta";var rn=document.querySelector('#att-open input[value="__new"]');if(rn)rn.checked=true;}
+function openToDos(az){return planRows(az).map(function(x){var r=x.r;return {src:"att",row:x.row,id:r[0],d:parseIt(r[1]),title:planTitle(r),who:azName(r[2]),az:r[2],opp:r[15],con:r[4],tipo:r[5]};}).sort(function(a,b){return (a.d?a.d.getTime():9e15)-(b.d?b.d.getTime():9e15);});}
+function dueInfo(d){if(!d)return {t:"senza data",late:false};var t0=new Date();t0.setHours(0,0,0,0);var x=new Date(d);x.setHours(0,0,0,0);var n=Math.round((x-t0)/864e5);return n<0?{t:"⚠ scaduta il "+x.toLocaleDateString("it-IT"),late:true}:n===0?{t:"oggi",late:false}:n===1?{t:"domani",late:false}:{t:x.toLocaleDateString("it-IT"),late:false};}
+function selectClose(x){closeCtx=x||null;if(x){$("att-title").textContent="Com'è andata?";if(L.tipo.indexOf(x.tipo)>=0)$("att-tipo").value=x.tipo;if(!$("att-obiettivo").value.trim())$("att-obiettivo").value=x.title||"";if(!$("att-contatto").value.trim()&&x.con)$("att-contatto").value=x.con;if(x.opp&&!$("att-opp").value.trim())$("att-opp").value=x.opp;}else $("att-title").textContent="Registra un'attività svolta";}
+var openBoxAz="";
+function renderOpenBox(){var box=$("att-open");if(!box)return;var v=$("att-az").value.trim();var az="";if(/^IT-\d{3,5}/i.test(v))az=idFrom(v);else if(v&&D.az){var ra=resolveAz(v);az=ra.id||"";}
+ box.textContent="";
+ if(!az||!D.att){box.style.display="none";if(closeCtx)selectClose(null);openBoxAz="";return;}
+ var items=openToDos(az);
+ if(closeCtx&&(closeCtx.az!==az||!items.some(function(x){return x.id===closeCtx.id;})))selectClose(null);
+ var first=openBoxAz!==az;openBoxAz=az;
+ if(!items.length){box.style.display="none";return;}
+ var sel=closeCtx?closeCtx.id:"__new";
+ if(first&&!closeCtx){var t1=new Date();t1.setHours(23,59,59,999);var due=items.filter(function(x){return x.d&&x.d<=t1;});if(due.length===1){sel=due[0].id;selectClose(due[0]);}}
+ box.appendChild(el("div","ob-h","Da fare per "+azName(az)+" ("+items.length+")"));
+ box.appendChild(el("div","ob-hint","Scegli su cosa registri: l'attività programmata diventa «fatta» con esito e note, senza crearne una nuova."));
+ function opt(val,x){var row=el("div","ob-row");var lb=el("label","ob-opt");var rb=document.createElement("input");rb.type="radio";rb.name="att-obsel";rb.value=val;rb.checked=(val===sel);rb.addEventListener("change",function(){if(rb.checked)selectClose(x||null);});lb.appendChild(rb);
+  if(x){var di=dueInfo(x.d);lb.appendChild(el("span",null,x.title));lb.appendChild(el("small",di.late?"ob-late":"meta",[x.tipo,di.t,x.id].filter(Boolean).join(" · ")));row.appendChild(lb);row.appendChild(todoActions(x,true));}
+  else{lb.appendChild(el("span",null,"Nuova attività (non collegata)"));row.appendChild(lb);}
+  box.appendChild(row);}
+ items.forEach(function(x){opt(x.id,x);});opt("__new",null);box.style.display="";}
+(function(){var tt=null;$("att-az").addEventListener("input",function(){clearTimeout(tt);tt=setTimeout(renderOpenBox,300);});$("att-az").addEventListener("change",renderOpenBox);})();
 function setEsito(v){$("att-esito").value=v;Array.prototype.forEach.call($("att-esito-seg").children,function(b){b.setAttribute("aria-checked",b.dataset.v===v?"true":"false");});}
 (function(){var s=$("att-esito-seg");[["Impegno ottenuto","Impegno ottenuto"],["Impegno parziale","Parziale"],["Nessun impegno","Nessun impegno"]].forEach(function(o){var b=el("button",null,o[1]);b.type="button";b.dataset.v=o[0];b.setAttribute("role","radio");b.addEventListener("click",function(){setEsito($("att-esito").value===o[0]?"":o[0]);});s.appendChild(b);});
  var q=$("att-quick");[["Domani",1],["Tra 3 giorni",3],["Tra 1 settimana",7],["Tra 2 settimane",14],["Tra 1 mese",30]].forEach(function(o){var b=el("button","chip",o[0]);b.type="button";b.addEventListener("click",function(){var d=new Date();d.setDate(d.getDate()+o[1]);$("att-nextdata").value=toIso(d.toLocaleDateString("it-IT"));if(!$("att-next").value.trim())$("att-next").focus();});q.appendChild(b);});
- fill("att-nexttipo",L.tipo);$("att-nexttipo").value="Telefonata";})();
+ fill("att-nexttipo",L.next);$("att-nexttipo").value="Telefonata";})();
+function addNextRow(){var box=$("att-next-extra");var w=el("div","row nx-row");w.style.cssText="align-items:end";function lab(t,inp){var l=el("label",null,t);l.appendChild(inp);w.appendChild(l);return inp;}var s=document.createElement("select");L.next.forEach(function(o){var op=document.createElement("option");op.textContent=o;s.appendChild(op);});s.className="nx-tipo";lab("Tipo",s);var t=document.createElement("input");t.className="nx-cosa";t.placeholder="Cosa";lab("Cosa",t);var d=document.createElement("input");d.type="date";d.className="nx-data";lab("Quando",d);var o=document.createElement("input");o.type="time";o.className="nx-ora";lab("Ora",o);var x=el("button","small ghost","✕");x.type="button";x.addEventListener("click",function(){w.remove();});w.appendChild(x);box.appendChild(w);t.focus();}
+$("att-next-add").addEventListener("click",addNextRow);
+function nextSteps(){var out=[];function push(tipo,cosa,data,ora){cosa=(cosa||"").trim();if(!cosa&&!data)return;if(!data)throw {user:"Indica quando fare il passo «"+(cosa||tipo)+"» (o cancellalo)."};out.push({tipo:tipo,t:(ora?ora+" · ":"")+(cosa||tipo),d:data});}push($("att-nexttipo").value,$("att-next").value,$("att-nextdata").value,$("att-nextora").value);Array.prototype.forEach.call(document.querySelectorAll("#att-next-extra .nx-row"),function(r){push(r.querySelector(".nx-tipo").value,r.querySelector(".nx-cosa").value,r.querySelector(".nx-data").value,r.querySelector(".nx-ora").value);});out.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0;});return out;}
 $("fAtt").addEventListener("submit",async function(ev){ev.preventDefault();var btn=$("att-save"),m=$("att-msg");
  if(!mcp){busy(btn,m,false,"La Base non è disponibile in questa vista.",true);return;}
  var intAct=OBI_INT.indexOf($("att-tipo").value)>=0&&!$("att-az").value.trim();var ra=intAct?{id:""}:resolveAz($("att-az").value);var isNew=!intAct&&!!(ra.err&&/^Nessuna azienda/.test(ra.err)&&$("att-new").style.display!=="none");if(ra.err&&!isNew){busy(btn,m,false,ra.err,true);return;}var az=ra.id;var created="";
- var nx=$("att-next").value.trim(),nd=$("att-nextdata").value;if((nx&&!nd)||(!nx&&nd)){busy(btn,m,false,nx?"Indica quando fare il prossimo passo (o cancellalo).":"Scrivi cosa fare il "+fmtIt(nd)+" (o cancella la data).",true);return;}
+ var steps;try{steps=nextSteps();}catch(e0){busy(btn,m,false,e0.user,true);return;}var nx=steps.length?steps[0].t:"",nd=steps.length?steps[0].d:"";
  if(!$("att-esito").value&&!$("att-risultato").value.trim()){busy(btn,m,false,"Scrivi almeno com'è andata o cosa è emerso.",true);return;}
  var fk=(isNew?"N|"+$("att-az").value:az)+"|"+$("att-data").value+"|"+$("att-tipo").value;
  if(btn.dataset.force!==fk){var warn="";
   if(isNew){var k=azKey($("att-az").value),sim=(D.az||[]).filter(function(r){var x=azKey(r[2]);return r[0]&&x&&k&&(x===k||(Math.min(x.length,k.length)>=5&&(x.indexOf(k)>=0||k.indexOf(x)>=0)));});if(sim.length)warn="Forse l'azienda esiste già: "+sim.slice(0,3).map(function(r){return r[2]+" ("+r[0]+")";}).join(", ")+".";}
-  else if(az&&!(closeCtx&&closeCtx.az===az)){var sd=await sameDayAct(az,$("att-data").value,$("att-tipo").value);if(sd)warn="C'è già "+sd+" ("+$("att-tipo").value+") per "+azName(az)+" in questo giorno.";else{var td=(D.att||[]).filter(function(r){return r[0]&&r[2]===az&&r[13]==="No";});if(td.length)warn="Per "+azName(az)+" c'è già un'attività da fare ("+td[0][0]+": "+(td[0][6]||td[0][5])+"): se è questa, chiudila dall'agenda invece di crearne una nuova.";}}
+  else if(az&&!(closeCtx&&closeCtx.az===az)){var sd=await sameDayAct(az,$("att-data").value,$("att-tipo").value);if(sd)warn="C'è già "+sd+" ("+$("att-tipo").value+") per "+azName(az)+" in questo giorno.";}
   if(warn){btn.dataset.force=fk;busy(btn,m,false,warn+" Se vuoi comunque registrarla premi di nuovo Salva.",true);return;}}
  btn.dataset.force="";
  busy(btn,m,true,"Salvataggio…");var ctx=(closeCtx&&ra.id&&closeCtx.az===ra.id)?closeCtx:null;
@@ -2192,22 +2230,22 @@ $("fAtt").addEventListener("submit",async function(ev){ev.preventDefault();var b
   else{id=await nextId("Attività","A-");row=await nextRow("Attività");
    await write("Attività!A"+row+":R"+row,[id,$("att-data").value,az,null,$("att-contatto").value,$("att-tipo").value,$("att-obiettivo").value,$("att-impegno").value,$("att-esito").value,$("att-risultato").value,"","",$("att-resp").value,"Sì",null,opp,$("att-note").value,dur]);
    await verify("Attività!A"+row+":A"+row,0,id);}
-  var nid="";if(nx){nid=await nextId("Attività","A-");var nr=await nextRow("Attività");await write("Attività!A"+nr+":R"+nr,[nid,nd,az,null,$("att-contatto").value,$("att-nexttipo").value,nx,"","","","","",$("att-resp").value,"No",null,opp,"Da "+id,""]);await verify("Attività!A"+nr+":A"+nr,0,nid);}
+  var nid="";for(var si=0;si<steps.length;si++){var sp=steps[si];var sid=await nextId("Attività","A-");var nr=await nextRow("Attività");await write("Attività!A"+nr+":R"+nr,[sid,sp.d,az,null,$("att-contatto").value,sp.tipo,sp.t,"","","","","",$("att-resp").value,"No",null,opp,"Da "+id,""]);await verify("Attività!A"+nr+":A"+nr,0,sid);if(!nid)nid=sid;}
   var ar=azRow(az);if(ar>0)await write("Aziende!AA"+ar,[$("att-data").value]);
   await mirrorNext(az,nx?{t:nx,d:parseIt(nd)}:null,ctx?ctx.id:"");
   if($("att-stato").value){if(ar>0){await write("Aziende!O"+ar,[$("att-stato").value]);var azr=(D.az||[])[ar-2]||[];if($("att-stato").value==="Firmato / cliente"&&!azr[40])await write("Aziende!AO"+ar,[relRule(azr[1])]);}}else await bumpStato(az,"Contattato");
   var rdm="";try{var rg=attRd.get();rdm=await saveRd(az,$("att-contatto").value,rg.prods,rg.note,id);if(rg.prods.length&&!$("att-stato").value)await bumpStato(az,"Demo da pianificare");}catch(e4){rdm=" Richiesta di demo non salvata: "+errText(e4);}
-  var msg=(ctx?"Fatta: "+ctx.title+" ("+id+").":"Registrata "+id+".")+(nx?" Prossimo passo il "+fmtIt(nd)+": lo trovi in Oggi.":"")+created+rdm;
-  $("fAtt").reset();$("att-data").value=today();$("att-resp").value=ME();$("att-nexttipo").value="Telefonata";setEsito("");$("att-new").style.display="none";$("att-more").open=false;cancelClose();initAttRd();
+  var msg=(ctx?"Fatta: "+ctx.title+" ("+id+").":"Registrata "+id+".")+(steps.length===1?" Prossimo passo il "+fmtIt(nd)+": lo trovi in Oggi.":steps.length>1?" "+steps.length+" prossimi passi programmati: li trovi in Oggi.":"")+created+rdm;
+  $("fAtt").reset();$("att-next-extra").textContent="";$("att-data").value=today();$("att-resp").value=ME();$("att-nexttipo").value="Telefonata";setEsito("");$("att-new").style.display="none";$("att-more").open=false;cancelClose();openBoxAz="";renderOpenBox();initAttRd();
   busy(btn,m,false,msg);toast(msg);await refresh();if(ctx)location.hash="#oggi";
  }catch(e){busy(btn,m,false,errText(e)+" Prima di riprovare controlla nel foglio se la riga è stata scritta.",true);}
 });
-function todoActions(x){
+function todoActions(x,noDone){
  var w=el("div");w.style.cssText="display:grid;gap:8px;margin-top:6px";var a=el("div","actions");var p=el("div");p.style.cssText="display:grid;gap:10px";var m=el("div","msg");
  function b(t,cls,fn){var bt=el("button","small"+(cls?" "+cls:""),t);bt.type="button";bt.addEventListener("click",fn);a.appendChild(bt);return bt;}
  function reset(){p.textContent="";m.textContent="";m.classList.remove("err");}
  function saveBtn(t,fn){var sb=el("button","small",t);sb.type="button";sb.addEventListener("click",async function(){m.classList.remove("err");sb.disabled=true;m.textContent="Salvataggio…";try{var r=await fn();m.textContent=r;toast(r);await refresh();}catch(e){m.classList.add("err");m.textContent=e&&e.user?e.user:errText(e);sb.disabled=false;}});var aa=el("div","actions");aa.appendChild(sb);var an=el("button","small ghost","Lascia stare");an.type="button";an.addEventListener("click",reset);aa.appendChild(an);p.appendChild(aa);p.appendChild(m);}
- b("✓ Fatta","",function(){openClose(x);});
+ if(!noDone)b("✓ Fatta","",function(){openClose(x);});
  b("Rinvia","ghost",function(){reset();var iD=mkIn("date","");var ch=el("div","chips");[["Domani",1],["Tra 3 giorni",3],["Tra 1 settimana",7],["Tra 2 settimane",14]].forEach(function(o){var c=el("button","chip",o[0]);c.type="button";c.addEventListener("click",function(){var d=new Date();d.setDate(d.getDate()+o[1]);iD.value=toIso(d.toLocaleDateString("it-IT"));});ch.appendChild(c);});
   p.appendChild(fld("Nuova data",iD));p.appendChild(ch);
   saveBtn("Rinvia",async function(){if(!iD.value)throw {user:"Scegli la nuova data."};await checkRow("Attività",x.row,x.id);var r=(D.att||[])[x.row-2]||[];
