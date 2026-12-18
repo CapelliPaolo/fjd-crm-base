@@ -87,7 +87,8 @@ function mountPanel() {
     bTr.disabled = true;
     try { await createTrasferte(log); bTr.textContent = "Fatto"; } catch (e) { log("Errore: " + (e && e.message || e)); bTr.textContent = "Riprova"; bTr.disabled = false; armed = false; }
   });
-  const ref = panel.querySelector(".msg");
+  // solo il riquadro messaggi figlio diretto del pannello: quelli dentro le altre voci non vanno bene come riferimento
+  const ref = [...panel.children].find(c => c.classList.contains("msg"));
   panel.insertBefore(box, ref || null);
 }
 
