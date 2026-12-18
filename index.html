@@ -218,6 +218,7 @@ details.fold>summary{cursor:pointer;font-weight:700;font-size:16px}
 .chips.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chips.tchips .chip.on{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
 .prevbox{border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;display:grid;gap:8px;margin:6px 0}
+.repdue .pill.ok{background:var(--ok-bg,#e6f4ea);color:var(--ok,#1e7a3a)}.crit-btn{background:#c62828!important;color:#fff!important;border-color:#c62828!important}.navbadge{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#c62828;color:#fff;font-size:11px;line-height:18px;text-align:center}
 </style>
 </head>
 <body>
@@ -2400,8 +2401,8 @@ function markNav(){var h=(location.hash||"#oggi").slice(1);var g=NAVG[h]||"oggi"
  bt("+ Registra attività","",function(){cancelClose();location.hash="#attivita";setTimeout(function(){$("att-az").focus();},60);});
  bt("+ Pianifica","ghost",function(){showForm("planNew");});
  bt("+ Appuntamento","ghost",function(){showForm("appDetails");});
- var dB=bt("Daily di oggi","ghost",function(){location.hash="#report";var d=$("drBox");if(d){d.open=true;setTimeout(function(){d.scrollIntoView({block:"start"});},80);}});dB.id="hb-daily";dB.style.display="none";
- var wB=bt("Weekly report","ghost",function(){location.hash="#report";var d=$("rpBox");if(d){d.open=true;setTimeout(function(){d.scrollIntoView({block:"start"});},80);}});wB.id="hb-weekly";wB.style.display="none";
+ var dB=bt("Daily report","ghost",function(){var st=repStatus();goReport("d",st.d.open[0]||st.d.today);});dB.id="hb-daily";
+ var wB=bt("Weekly report","ghost",function(){var st=repStatus();goReport("w",st.w.open[0]||st.w.cur);});wB.id="hb-weekly";
  var ht=el("div","tiles mini");ht.id="homeTiles";
  var forms=el("div");forms.id="homeForms";forms.style.display="none";
  var now=el("div","card");var nh=el("div","hrow");nh.appendChild(el("h2",null,"Adesso"));var ni=el("span","hint");ni.id="homeNowInfo";nh.appendChild(ni);now.appendChild(nh);now.appendChild(el("p","hint","Scaduti e cose di oggi: prima gli appuntamenti con l'orario, poi il resto."));var nl=el("div","list");nl.id="homeNow";now.appendChild(nl);
@@ -2411,7 +2412,7 @@ function markNav(){var h=(location.hash||"#oggi").slice(1);var g=NAVG[h]||"oggi"
  var sect=vo.querySelector("h2.sect");[oldTodo,oldAg,ql,sect].forEach(function(n){if(n)n.style.display="none";});
  function wrapCard(id,title){var c=$(id)&&$(id).closest(".card");if(!c)return;var d=el("details","fold");var s=el("summary");var t=el("span",null,title);var n=el("span","hint");n.id=id+"Cnt";s.appendChild(t);s.appendChild(n);d.appendChild(s);while(c.firstChild){var k=c.firstChild;if(k.tagName==="H2"||(k.classList&&k.classList.contains("hrow")))c.removeChild(k);else d.appendChild(k);}c.appendChild(d);}
  wrapCard("toConfirm","Da confermare");wrapCard("avvioList","Da avviare · ordine di contatto");
- vo.insertBefore(nx,vo.firstChild);vo.insertBefore(now,vo.firstChild);vo.insertBefore(forms,vo.firstChild);vo.insertBefore(ht,vo.firstChild);vo.insertBefore(bar,vo.firstChild);
+ var rc=el("div","card repdue");rc.id="repDue";vo.insertBefore(nx,vo.firstChild);vo.insertBefore(now,vo.firstChild);vo.insertBefore(rc,vo.firstChild);vo.insertBefore(forms,vo.firstChild);vo.insertBefore(ht,vo.firstChild);vo.insertBefore(bar,vo.firstChild);
  function showForm(id){forms.style.display="";var d=$(id);if(d){d.open=true;setTimeout(function(){d.scrollIntoView({block:"start"});var f=d.querySelector("input");if(f)f.focus();},60);}}
  UIB.showForm=showForm;
  function topFix(){var hd=document.querySelector("header");var st=hd?getComputedStyle(hd).position:"";bar.style.top=(st==="sticky"||st==="fixed")?hd.offsetHeight+"px":"0px";}topFix();window.addEventListener("resize",topFix);setTimeout(topFix,500);})();
@@ -2441,9 +2442,47 @@ function renderHome(){var nl=$("homeNow"),xl=$("homeNext");if(!nl||!xl)return;nl
  var wk=new Date(t0);wk.setDate(wk.getDate()-6);var done=(D.att||[]).filter(function(r){if(!r[0]||r[13]!=="Sì")return false;var d=parseIt(r[1]);return d&&d>=wk&&d<t1;}).length;
  var ht=$("homeTiles");ht.textContent="";[[late,"In ritardo",late?"crit":""],[todayN,"Da fare oggi","acc"],[done,"Fatte negli ultimi 7 giorni",""]].forEach(function(z){var t=el("div","tile "+z[2]);t.appendChild(el("b",null,String(z[0])));t.appendChild(el("small",null,z[1]));ht.appendChild(t);});
  var tc=$("toConfirmCnt");if(tc)tc.textContent=" · "+($("toConfirm").querySelectorAll(".ev,.item").length);var ac=$("avvioListCnt");if(ac)ac.textContent=$("avvioInfo")?" · "+($("avvioInfo").textContent||"0"):"";
- var nowD=new Date(),h=nowD.getHours();var db=$("hb-daily");if(db)db.style.display=h>=17?"":"none";var wb=$("hb-weekly");if(wb)wb.style.display=(nowD.getDay()===5&&h>=12)?"":"none";
+ try{renderRepDue();}catch(e){console.error("repdue",e);}
  renderOdooCard();}
 (function(){var _ra=renderAll;renderAll=function(){_ra.apply(this,arguments);try{renderHome();}catch(e){console.error("home",e);}};})();
+
+/* ---------- obblighi report FJD: daily (lun-ven, entro 06:30 del giorno dopo) e weekly (entro venerdì) ---------- */
+function repStatus(){var now=new Date(),t0=new Date(now);t0.setHours(0,0,0,0);
+ var dOpen=[],dDone=[];for(var i=7;i>=0;i--){var d=new Date(t0);d.setDate(d.getDate()-i);var g=d.getDay();if(g===0||g===6)continue;
+  var due=new Date(d);due.setDate(due.getDate()+1);due.setHours(6,30,0,0);var sent=!!drSentFor(d);
+  var st0=obiStart();if(st0&&d<st0)continue;if(sent)dDone.push(d);else if(i===0||now<due||i<=5)dOpen.push({d:d,due:due,late:now>due});}
+ dOpen.sort(function(a,b){return a.d-b.d;});
+ var cur=rpWk(now),prev=new Date(cur);prev.setDate(prev.getDate()-7);var wOpen=[];
+ [prev,cur].forEach(function(a){if(rpSentFor(a))return;var s0=obiStart();if(s0&&new Date(a.getTime()+6*864e5)<s0)return;var fri=new Date(a);fri.setDate(fri.getDate()+4);fri.setHours(23,59,0,0);if(a.getTime()===prev.getTime()||true)wOpen.push({a:a,due:fri,late:now>fri});});
+ var tg=t0.getDay();
+ return {d:{open:dOpen.map(function(x){return x.d;}),items:dOpen,today:(tg===0||tg===6)?null:t0,todaySent:!!drSentFor(t0)},w:{open:wOpen.map(function(x){return x.a;}),items:wOpen,cur:cur,curSent:!!rpSentFor(cur)}};}
+function goReport(k,d){location.hash="#report";if(!d)d=new Date();
+ if(k==="d"){drAuto=false;$("dr-day").value=ymd(d);renderDaily(true);var b=$("drBox");if(b){b.open=true;setTimeout(function(){b.scrollIntoView({block:"start"});},120);}}
+ else{rpAuto=false;$("rp-week").value=ymd(d);renderReport(true);var c=$("rpBox");if(c){c.open=true;setTimeout(function(){c.scrollIntoView({block:"start"});},120);}}}
+async function repMark(m,btn,it){if(btn.dataset.c!=="1"){btn.dataset.c="1";btn.textContent="Confermi? Segno come inviato";setTimeout(function(){if(btn.dataset.c==="1"){btn.dataset.c="";btn.textContent="Già inviato in Lark";}},5000);return;}
+ btn.disabled=true;btn.textContent="Salvo…";try{
+ if(m.k==="d"){var ex=drSentFor(m.d);if(!ex){var n=await nextRow("'Daily inviati'");await write("'Daily inviati'!A"+n+":B"+n,[today(),ymd(m.d)]);}}
+ else{var ex2=rpSentFor(m.d);if(!ex2){var e=new Date(m.d);e.setDate(e.getDate()+6);var n2=await nextRow("'Report inviati'");await write("'Report inviati'!A"+n2+":C"+n2,[today(),ymd(m.d),ymd(e)]);}}
+ await refresh();}catch(er){btn.disabled=false;btn.textContent="Errore: riprova";console.error(er);}}
+function renderRepDue(){var box=$("repDue");if(!box)return;box.textContent="";
+ if(!D.rpd||!D.rpi){box.appendChild(el("p","hint","Report FJD: caricamento…"));return;}
+ var st=repStatus(),now=new Date();var h=el("div","hrow");h.appendChild(el("h2",null,"Report FJD"));h.appendChild(el("span","hint","Obbligo: daily ogni giorno lavorativo (entro le 06:30 del giorno dopo) · weekly entro venerdì"));box.appendChild(h);
+ var L=el("div","list");box.appendChild(L);var F=function(d){return GG[d.getDay()]+" "+d.getDate()+" "+MM[d.getMonth()];};
+ function row(cls,title,pill,pcls,btn,fn,mark){var it=el("div","item "+cls);var hh=el("div","h");hh.appendChild(el("b",null,title));hh.appendChild(el("span","pill "+pcls,pill));it.appendChild(hh);if(btn){var a=el("div","actions");var b=el("button","small",btn);b.type="button";b.addEventListener("click",fn);a.appendChild(b);if(mark){var g=el("button","small ghost","Già inviato in Lark");g.type="button";g.addEventListener("click",function(){repMark(mark,g,it);});a.appendChild(g);}it.appendChild(a);}L.appendChild(it);}
+ var lateD=st.d.items.filter(function(x){return x.late;});
+ lateD.forEach(function(x){row("crit","Daily report di "+F(x.d),"Non inviato · scaduto alle 06:30 del "+x.due.toLocaleDateString("it-IT"),"crit","Compila e invia",function(){goReport("d",x.d);},{k:"d",d:x.d});});
+ if(st.d.today){if(st.d.todaySent)row("","Daily report di oggi","✓ Inviato","ok");
+  else{var ev=now.getHours()>=16;row(ev?"warn":"","Daily report di oggi ("+F(st.d.today)+")",ev?"Da inviare stasera · entro le 06:30 di domani":"Da compilare a fine giornata",ev?"warn":"","Compila",function(){goReport("d",st.d.today);},{k:"d",d:st.d.today});}}
+ else row("","Daily report","Weekend: nessun daily","");
+ st.w.items.forEach(function(x){var end=new Date(x.a);end.setDate(end.getDate()+6);var cur=x.a.getTime()===st.w.cur.getTime();var fri=x.due.getDay()===5&&new Date().toDateString()===x.due.toDateString();
+  row(x.late?"crit":(fri?"warn":""),"Weekly report · settimana "+x.a.toLocaleDateString("it-IT")+"–"+end.toLocaleDateString("it-IT"),x.late?"Non inviato · scaduto venerdì "+x.due.toLocaleDateString("it-IT"):fri?"Da inviare oggi":"Da inviare entro venerdì "+x.due.toLocaleDateString("it-IT"),x.late?"crit":(fri?"warn":""),"Compila",function(){goReport("w",x.a);},{k:"w",d:x.a});});
+ if(st.w.curSent)row("","Weekly report di questa settimana","✓ Inviato","ok");
+ var nLate=lateD.length+st.w.items.filter(function(x){return x.late;}).length;
+ var db=$("hb-daily"),wb=$("hb-weekly");
+ if(db){var dn=lateD.length+((st.d.today&&!st.d.todaySent)?1:0);db.textContent=dn?"Daily report ("+dn+")":"Daily ✓";db.className=lateD.length?"crit-btn":"ghost";}
+ if(wb){var wn=st.w.items.length;wb.textContent=wn?"Weekly report"+(st.w.items.some(function(x){return x.late;})?" (in ritardo)":""):"Weekly ✓";wb.className=st.w.items.some(function(x){return x.late;})?"crit-btn":"ghost";}
+ var nav=$("nav");if(nav){var a=nav.querySelector('a[href="#report"]');if(a){var bd=a.querySelector(".navbadge");if(!bd){bd=el("span","navbadge");a.appendChild(bd);}bd.textContent=nLate?String(nLate):"";bd.style.display=nLate?"":"none";}}}
+setInterval(function(){try{renderRepDue();}catch(e){}},300000);
 /* Registra: tipi a pulsanti */
 var TIPO_MAIN=["Telefonata","Video call","Email","Incontro","Visita utilizzatore","Visita dealer","Sopralluogo","Demo / prova","Offerta"];
 function chipify(sel,main){if(!sel||sel.dataset.chips)return;sel.dataset.chips="1";var box=el("div","chips tchips");var other=null;
