@@ -109,7 +109,18 @@ function mountBanner() {
   if (main) main.insertBefore(b, main.firstChild);
 }
 
+// Rimette le voci del pannello ⚙ Base in ordine numerico (0, 1, 2 … 7), con il riquadro dei messaggi in fondo.
+function sortPanel() {
+  const panel = document.getElementById("setupPanel");
+  if (!panel) return;
+  const items = [...panel.children].filter(c => c.classList.contains("item"));
+  const num = c => { const m = ((c.querySelector("strong") || {}).textContent || "").match(/^\s*(\d+)\./); return m ? +m[1] : 99; };
+  const msg = [...panel.children].find(c => c.classList.contains("msg") && !c.closest(".item"));
+  items.sort((a, b) => num(a) - num(b)).forEach(c => panel.insertBefore(c, msg || null));
+}
+
 export function mountExport() {
   try { mountPanel(); } catch (e) { console.error(e); }
+  try { sortPanel(); } catch (e) { console.error(e); }
   try { mountBanner(); } catch (e) { console.error(e); }
 }
