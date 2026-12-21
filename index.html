@@ -1405,6 +1405,43 @@ function renderOggi(){
   box.appendChild(it);
  });
 }
+
+/* ---------- primi contatti di oggi ---------- */
+var PC_N=10,PC_GAP=3,PC_MAX=3,PC_EXCL=["Scartato","Firmato / cliente","In pausa"];
+var PC_REG=["Piemonte","Valle d'Aosta","Liguria","Lombardia","Emilia-Romagna","Veneto","Trentino-Alto Adige","Friuli-Venezia Giulia","Toscana"];
+function pcGroup(r){var p=String(r[4]||"").trim(),v=r[1]||"";if(v==="Sviluppi futuri")return -1;var golf=v==="Golf e campi pratica";if(p==="A")return golf?1:0;if(p==="B")return golf?3:2;return -1;}
+function pcRegRank(x){var i=PC_REG.indexOf(String(x||"").trim());return i<0?PC_REG.length:i;}
+function isNoAns(a){return /^Non risponde/i.test(String(a[9]||""));}
+function addWd(d,n){var x=new Date(d);x.setHours(0,0,0,0);while(n>0){x.setDate(x.getDate()+1);if(x.getDay()!==0&&x.getDay()!==6)n--;}return x;}
+function pcData(){var t0=new Date();t0.setHours(0,0,0,0);var by={};
+ (D.att||[]).forEach(function(a){if(!a[0]||!a[2])return;var z=by[a[2]]=by[a[2]]||{real:0,tries:[],todo:0};if(a[13]==="No"){z.todo++;return;}if(a[13]==="Annullata")return;if(isNoAns(a))z.tries.push(parseIt(a[1]));else z.real++;});
+ var all=[],wait=0;(D.az||[]).forEach(function(r){if(!r[0])return;var g=pcGroup(r);if(g<0||PC_EXCL.indexOf(r[14])>=0)return;var z=by[r[0]]||{real:0,tries:[],todo:0};if(z.real)return;if(z.todo){return;}
+  var tr=z.tries.filter(Boolean).sort(function(a,b){return b-a;});var due=tr.length?addWd(tr[0],PC_GAP):t0;if(due>t0){wait++;return;}all.push({r:r,g:g,n:tr.length,last:tr[0]||null});});
+ all.sort(function(a,b){return a.g-b.g||(a.n?0:1)-(b.n?0:1)||pcRegRank(a.r[11])-pcRegRank(b.r[11])||String(a.r[2]).localeCompare(String(b.r[2]));});
+ return {list:all,wait:wait};}
+function pcEnd(n){if(!n)return "";var d=new Date();var k=Math.ceil(n/PC_N);var x=addWd(d,k-1<0?0:k-1);return x.toLocaleDateString("it-IT");}
+function renderPrimi(){var box=$("pcList");if(!box)return;box.textContent="";
+ if(!D.az||!D.att){box.appendChild(el("p","hint","Caricamento…"));return;}
+ var t0=new Date();t0.setHours(0,0,0,0);var wd=t0.getDay();var pd=pcData(),L0=pd.list,tot=L0.length+pd.wait;
+ $("pcInfo").textContent=tot?(tot+" da contattare"+(pd.wait?" ("+pd.wait+" in attesa di richiamo)":"")+" · fine stimata "+pcEnd(tot)):"tutte contattate";
+ if(wd===0||wd===6){box.appendChild(el("p","hint","Oggi è festivo: l'elenco riparte lunedì."));}
+ if(!L0.length){box.appendChild(el("p","hint",tot?"Per oggi niente: le aziende rimaste sono in attesa di richiamo.":"Tutte le aziende A e B in elenco hanno già un contatto registrato."));return;}
+ var GN=["Distributori e partner · A","Golf · A","Dealer e partner · B","Golf · B"];
+ L0.slice(0,PC_N).forEach(function(x,i){var r=x.r;var it=el("div","item");var h=el("div","h");h.appendChild(el("strong",null,(i+1)+". "+r[2]));h.appendChild(el("span","pill"+(x.n?" warn":""),x.n?("Tentativo "+(x.n+1)+" di "+PC_MAX):GN[x.g]));it.appendChild(h);
+  it.appendChild(el("div","meta",[r[0],r[1],r[4]?"Priorità "+r[4]:"",[r[12],r[18]?"("+r[18]+")":""].filter(Boolean).join(" "),r[11],r[14]].filter(Boolean).join(" · ")));
+  var ref=String(r[7]||"").split("\n").filter(Boolean)[0];if(ref)it.appendChild(el("div","meta","Referente: "+ref));
+  if(x.n)it.appendChild(el("div","meta","Ultimo tentativo senza risposta: "+x.last.toLocaleDateString("it-IT")+(x.n>=PC_MAX?" · "+PC_MAX+" tentativi a vuoto: manda un'email":"")));
+  var a=el("div","actions");var tel=String(r[9]||"").replace(/[^\d+]/g,"");
+  if(tel){var tl=el("a","linkbtn","Chiama");tl.href="tel:"+tel;a.appendChild(tl);}
+  var em=String(r[8]||"").split(/[;,\s]+/).filter(function(z){return /@/.test(z);})[0];if(em){var ml=el("a","linkbtn","Email");ml.href="mailto:"+em;a.appendChild(ml);}
+  var bl=el("button","small","Registra contatto");bl.type="button";bl.addEventListener("click",function(){$("att-az").value=r[0]+" · "+r[2];$("att-tipo").value=x.n>=PC_MAX?"Email":"Telefonata";$("att-data").value=today();location.hash="#attivita";setTimeout(function(){$("att-contatto").focus();},60);});a.appendChild(bl);
+  if(x.n<PC_MAX){var bn=el("button","small ghost","Non risponde");bn.type="button";bn.addEventListener("click",async function(){if(!mcp){toast("La Base non è disponibile in questa vista.");return;}bn.disabled=true;bn.textContent="Salvo…";
+   try{var id=await nextId("Attività","A-");var row=await nextRow("Attività");await write("Attività!A"+row+":R"+row,[id,today(),r[0],null,"","Telefonata","Primo contatto","","","Non risponde (tentativo "+(x.n+1)+" di "+PC_MAX+")","","",ME(),"Sì",null,"","",""]);await verify("Attività!A"+row+":A"+row,0,id);
+    await refresh();toast("Registrato: "+r[2]+" non risponde. Torna in elenco tra "+PC_GAP+" giorni lavorativi.");}
+   catch(e){bn.disabled=false;bn.textContent="Non risponde";toast("Non salvato: "+errText(e));}});a.appendChild(bn);}
+  var bo=el("button","small ghost","Apri lead");bo.type="button";bo.addEventListener("click",function(){$("gq").value=r[0];location.hash="#cerca";renderCerca();});a.appendChild(bo);
+  it.appendChild(a);box.appendChild(it);});
+}
 function renderAvvio(){var box=$("avvioList");if(!box)return;box.textContent="";
  if(!D.avvio){box.appendChild(el("p","hint","Caricamento…"));return;}
  var rows=D.avvio.filter(function(r){return r&&r[1]&&/^IT-/.test(r[1]);});
@@ -2421,6 +2458,8 @@ function markNav(){var h=(location.hash||"#oggi").slice(1);var g=NAVG[h]||"oggi"
  function wrapCard(id,title){var c=$(id)&&$(id).closest(".card");if(!c)return;var d=el("details","fold");var s=el("summary");var t=el("span",null,title);var n=el("span","hint");n.id=id+"Cnt";s.appendChild(t);s.appendChild(n);d.appendChild(s);while(c.firstChild){var k=c.firstChild;if(k.tagName==="H2"||(k.classList&&k.classList.contains("hrow")))c.removeChild(k);else d.appendChild(k);}c.appendChild(d);}
  wrapCard("toConfirm","Da confermare");wrapCard("avvioList","Da avviare · ordine di contatto");
  var rc=el("div","card repdue");rc.id="repDue";vo.insertBefore(nx,vo.firstChild);vo.insertBefore(now,vo.firstChild);vo.insertBefore(rc,vo.firstChild);vo.insertBefore(forms,vo.firstChild);vo.insertBefore(ht,vo.firstChild);vo.insertBefore(bar,vo.firstChild);
+ var pc=el("div","card");pc.id="pcCard";var ph=el("div","hrow");ph.appendChild(el("h2",null,"Primi contatti di oggi"));var pi=el("span","hint");pi.id="pcInfo";ph.appendChild(pi);pc.appendChild(ph);pc.appendChild(el("p","hint","Aziende A e B mai contattate, 10 al giorno: distributori e partner A → golf A → dealer e partner B → golf B. Esclusi calcio (sviluppi futuri), aziende in pausa, scartate o già clienti. Escono dall'elenco quando registri un contatto."));var pll=el("div","list");pll.id="pcList";pc.appendChild(pll);vo.insertBefore(pc,nx);
+ var oldAv=$("avvioList")&&$("avvioList").closest(".card");if(oldAv)oldAv.style.display="none";
  function showForm(id){forms.style.display="";var d=$(id);if(d){d.open=true;setTimeout(function(){d.scrollIntoView({block:"start"});var f=d.querySelector("input");if(f)f.focus();},60);}}
  UIB.showForm=showForm;
  function topFix(){var hd=document.querySelector("header");var st=hd?getComputedStyle(hd).position:"";bar.style.top=(st==="sticky"||st==="fixed")?hd.offsetHeight+"px":"0px";}topFix();window.addEventListener("resize",topFix);setTimeout(topFix,500);})();
@@ -2450,7 +2489,7 @@ function renderHome(){var nl=$("homeNow"),xl=$("homeNext");if(!nl||!xl)return;nl
  var wk=new Date(t0);wk.setDate(wk.getDate()-6);var done=(D.att||[]).filter(function(r){if(!r[0]||r[13]!=="Sì")return false;var d=parseIt(r[1]);return d&&d>=wk&&d<t1;}).length;
  var ht=$("homeTiles");ht.textContent="";[[late,"In ritardo",late?"crit":""],[todayN,"Da fare oggi","acc"],[done,"Fatte negli ultimi 7 giorni",""]].forEach(function(z){var t=el("div","tile "+z[2]);t.appendChild(el("b",null,String(z[0])));t.appendChild(el("small",null,z[1]));ht.appendChild(t);});
  var tc=$("toConfirmCnt");if(tc)tc.textContent=" · "+($("toConfirm").querySelectorAll(".ev,.item").length);var ac=$("avvioListCnt");if(ac)ac.textContent=$("avvioInfo")?" · "+($("avvioInfo").textContent||"0"):"";
- try{renderRepDue();}catch(e){console.error("repdue",e);}
+ try{renderRepDue();}catch(e){console.error("repdue",e);}  try{renderPrimi();}catch(e){console.error("primi",e);}
  renderOdooCard();}
 (function(){var _ra=renderAll;renderAll=function(){_ra.apply(this,arguments);try{renderHome();}catch(e){console.error("home",e);}};})();
 
