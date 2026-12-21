@@ -32,7 +32,21 @@ async function photoField(t, create) {
   if (!f && create) { await t.table.addField({ name: "Foto", type: FieldType.Attachment }); return (await t.table.getFieldMetaList()).find(m => m.name === "Foto"); }
   return f;
 }
+// Riduce le foto prima del caricamento: lato lungo max 1600 px, JPEG qualità 0,8 (circa 200–400 KB l'una).
+async function shrink(file) {
+  if (!/^image\//.test(file.type) || file.size < 450 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.8));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+  } catch (e) { return file; }
+}
 async function savePhotos(demoId, files) {
+  files = await Promise.all([...files].map(shrink));
   let t = await demoTable(); const idx = t.rows.findIndex(r => r[D.id] === demoId); if (idx < 0) throw new Error("demo non trovata");
   const meta = await photoField(t, true); t = await demoTable();
   const field = await t.table.getField(meta.id);
