@@ -1,8 +1,14 @@
 // Ritmo di prospezione: tutte le regole stanno qui.
-import { pd, iso } from "./base.js?v=8062994";
+import { pd, iso } from "./base.js?v=8063823";
 export const REGOLE = { nuoviAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 3 };
 export const TIPI = ["Telefonata", "Email", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
 export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
+// Classificazione: elenchi chiusi. Il ruolo aggiorna anche la Vista, che decide l'ordine delle chiamate.
+export const RUOLO = { "End user golf": "Golf e campi pratica", "End user calcio": "Sviluppi futuri", "Dealer di zona": "Dealer territoriali", "Dealer chiave": "Dealer territoriali", "Nuovo dealer candidato (uscita B)": "Dealer territoriali", "Distributore nazionale": "Distributori nazionali", "Partner strategico": "Partner chiave", "Istituzione": "Partner chiave", "Archivio": "" };
+export const STATI = ["Da verificare", "Contattato", "Interessato", "In trattativa", "Demo da pianificare", "In pausa", "Scartato", "Firmato / cliente"];
+export const MARCHI = ["Toro", "John Deere", "Jacobsen", "Ransomes", "Husqvarna", "Kress", "Grillo", "Kubota", "ECHO Robotics", "Stihl"];
+export const haRecapito = (M, a, idx) => String(a.Telefono || "").replace(/\D/g, "").length > 5 || /@/.test(a.Email || "") || !!idx[a["ID azienda"]];
+export const obiettivo = a => a.Vista === "Golf e campi pratica" ? "sapere chi decide sul taglio e fissare una visita o una video call" : a.Vista === "Partner chiave" ? "trovare il referente giusto e capire come collaborare" : "capire clienti, assistenza e interesse a una prova";
 const FISSE = ["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"];
 const REG = ["Piemonte", "Valle d'Aosta", "Liguria", "Lombardia", "Emilia-Romagna", "Veneto", "Trentino-Alto Adige", "Friuli-Venezia Giulia", "Toscana"];
 const FUORI = ["Scartato", "Firmato / cliente", "In pausa"];
@@ -28,6 +34,7 @@ export function piano(M, saltati = []) {
   const richiami = M.Interazioni.filter(r => aperto(r) && r.Registro !== "Demo" && pd(r.Data) && pd(r.Data) <= t)
     .sort((a, b) => (String(a["Ora inizio"] || "99")).localeCompare(String(b["Ora inizio"] || "99")) || pd(a.Data) - pd(b.Data));
   const demo = M.Interazioni.filter(r => aperto(r) && r.Registro === "Demo" && iso(pd(r.Data) || new Date(0)) === ts);
+  const idx = {}; for (const c of M.Contatti) if (String(c.Telefono || "").replace(/\D/g, "").length > 5 || /@/.test(c.Email || "")) idx[c["ID azienda"]] = 1;
   const nuovi = [], orfani = [];
   for (const a of M.Aziende) { if (FUORI.includes(a.Stato)) continue; const id = a["ID azienda"], z = by[id];
     if (z && z.aperti) continue;
@@ -36,7 +43,8 @@ export function piano(M, saltati = []) {
     if (z && z.vuoti.length) { const u = new Date(Math.max(...z.vuoti)); if (piuLav(u, REGOLE.richiamoGg) > t) continue; nuovi.push({ a, g: g < 0 ? 4 : g, n: z.vuoti.length }); continue; }
     if (g >= 0) nuovi.push({ a, g, n: 0 }); }
   const rr = x => { const i = REG.indexOf(String(x || "").trim()); return i < 0 ? REG.length : i; };
-  nuovi.sort((x, y) => x.g - y.g || (y.n > 0) - (x.n > 0) || rr(x.a.Regione) - rr(y.a.Regione) || String(x.a.Azienda).localeCompare(String(y.a.Azienda)));
+  for (const x of nuovi) x.senza = !haRecapito(M, x.a, idx);
+  nuovi.sort((x, y) => x.senza - y.senza || x.g - y.g || (y.n > 0) - (x.n > 0) || rr(x.a.Regione) - rr(y.a.Regione) || String(x.a.Azienda).localeCompare(String(y.a.Azienda)));
   const ultimo = {}; for (const r of M.Interazioni) if (fatto(r) && pd(r.Data)) { const k = r["ID azienda"]; if (!ultimo[k] || pd(r.Data) > pd(ultimo[k].Data)) ultimo[k] = r; }
   const PR = { A: 0, B: 1 }; orfani.sort((x, y) => (PR[x["Priorità proposta"]] ?? 2) - (PR[y["Priorità proposta"]] ?? 2) || pd(ultimo[x["ID azienda"]].Data) - pd(ultimo[y["ID azienda"]].Data));
   const fattiOggi = M.Interazioni.filter(r => fatto(r) && r.Registro === "Attività" && !interna(r) && iso(pd(r.Data) || new Date(0)) === ts);

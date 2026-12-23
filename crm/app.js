@@ -1,6 +1,6 @@
-import * as B from "./base.js?v=8062994";
-import * as G from "./regole.js?v=8062994";
-import * as P from "./report.js?v=8062994";
+import * as B from "./base.js?v=8063823";
+import * as G from "./regole.js?v=8063823";
+import * as P from "./report.js?v=8063823";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const btn = (t, c, f, p) => h("button", { type: "button", class: "b " + c, on: { click: f }, ...p }, t);
@@ -40,14 +40,16 @@ const luogo = a => [a.Comune, a.Provincia && "(" + a.Provincia + ")", a.Regione]
 function coda(p) {
   const l = p.richiami.map(r => ({ r, a: az(r["ID azienda"]), t: r["Ora inizio"] ? r.Tipo + " alle " + r["Ora inizio"] : r.Tipo === "Email" ? "Email" : "Richiamo" }));
   const n = Math.max(0, G.REGOLE.nuoviAlGiorno + extra - p.nuoviOggi);
-  return l.concat(p.nuovi.slice(0, n).map(x => ({ a: x.a, n: x.n, t: x.n ? "Tentativo " + (x.n + 1) : "Contatto nuovo" })));
+  return l.concat(p.nuovi.slice(0, n).map(x => ({ a: x.a, n: x.n, t: x.senza ? "Recapito da trovare" : x.n ? "Tentativo " + (x.n + 1) : "Contatto nuovo" })));
 }
+let ultimaReg = null;
 function vOggi(p) {
-  const q = coda(p), x = q[0], out = [];
+  const q = coda(p), x = q[0], out = [], ur = ultimaReg && M.Interazioni.find(r => r.ID === ultimaReg);
+  if (ur) out.push(h("div", { class: "lista" }, h("div", null, h("span", null, "Ultima registrata: ", h("b", null, nome(ur))), btn("Report", "", () => apriReport(ur)))));
   if (!G.lavorativo(G.oggi())) out.push(h("p", { class: "nota" }, "Oggi non è un giorno lavorativo: la lista resta pronta."));
-  if (x) { const a = x.a, u = p.ultimo[a["ID azienda"]], golf = a.Vista === "Golf e campi pratica", ritardo = x.r && pd(x.r.Data) < G.oggi();
+  if (x) { const a = x.a, u = p.ultimo[a["ID azienda"]], ritardo = x.r && pd(x.r.Data) < G.oggi();
     out.push(h("section", { class: "card" }, h("div", { class: "tag" }, "Prossima · " + x.t + (ritardo ? " · in ritardo dal " + it(x.r.Data) : "")), h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a)].filter(Boolean).join(" · "))), righeRec(a),
-      h("div", null, h("b", null, "Obiettivo: "), x.r ? pulisci(x.r.Obiettivo) || "riprendere il contatto" : golf ? "sapere chi decide sul taglio e fissare una visita o una video call" : "capire clienti, assistenza e interesse a una prova"),
+      h("div", null, h("b", null, "Obiettivo: "), x.r ? pulisci(x.r.Obiettivo) || "riprendere il contatto" : G.obiettivo(a)),
       u && h("div", { class: "nota" }, "Ultimo contatto " + it(u.Data) + " · " + u.Tipo + (u.Risultato ? ": " + String(u.Risultato).slice(0, 180) : "")),
       btn("Registra l'esito", "p", () => vai("registra", x)),
       h("div", { class: "due" }, btn(x.r && x.r.Tipo === "Email" ? "Ho telefonato" : "Ho mandato un'email", "", () => vai("registra", { ...x, tipo: x.r && x.r.Tipo === "Email" ? "Telefonata" : "Email" })), btn("Sposta a domani", "", e => lavora(e.target, async () => { const d = iso(G.piuLav(G.oggi(), 1)); if (x.r) await B.set("Interazioni", x.r, { Data: d }); else salta(a["ID azienda"]); dico(a.Azienda + ": spostata al " + it(d)); disegna(); })))));
@@ -78,33 +80,72 @@ function cercaAz(scelta) {
 }
 function vRegistra(p) {
   if (!ctx) return [h("p", { class: "nota" }, "Cerca l'azienda per registrare un'attività fuori lista."), cercaAz(a => vai("registra", { a }))];
-  const a = ctx.a, id = a["ID azienda"], vuoti = G.tentativi(M, id), rec = recapiti(a), D = ctx.f = ctx.f || { tipo: ctx.tipo || (ctx.r && G.TIPI.includes(ctx.r.Tipo) ? ctx.r.Tipo : "Telefonata"), data: iso(new Date()), contatto: (ctx.r && ctx.r.Contatto) || rec.nomi[0] || "", testo: "", esito: "", passi: null, demo: false, prod: [] };
+  const a = ctx.a, id = a["ID azienda"], vuoti = G.tentativi(M, id), rec = recapiti(a), D = ctx.f = ctx.f || { tipo: ctx.tipo || (ctx.r && G.TIPI.includes(ctx.r.Tipo) ? ctx.r.Tipo : "Telefonata"), data: iso(new Date()), contatto: (ctx.r && ctx.r.Contatto) || rec.nomi[0] || "", testo: "", cons: "", cl: classe(a), motivo: "", esito: "", passi: null, demo: false, prod: [] };
   const mail = D.tipo === "Email", E = [mail ? "Email inviata" : "Non risponde", "Interessato", "Più avanti", "Non interessato"], NE = { "Più avanti": "Richiama più avanti" };
   const inp = (k, pr) => { const e = h("input", { value: D[k], ...pr }); e.addEventListener("input", () => D[k] = e.value); return e; };
   const tipo = sel(G.TIPI, D.tipo); tipo.addEventListener("change", () => { D.tipo = tipo.value; if ((tipo.value === "Email") !== mail) { D.esito = ""; D.passi = null; } disegna(); });
   const scegli = e => { D.esito = e; const x = G.proposta(e, D.tipo, vuoti); D.pausa = !!x.pausa; D.perche = x.perche; D.passi = x.pausa ? [] : [{ tipo: x.tipo, data: x.data, ora: "", testo: x.testo }]; disegna(); };
   const passo = (s, i) => { const t = sel(G.TIPI, s.tipo), d = h("input", { type: "date", value: s.data }), o = h("input", { type: "time", value: s.ora }), x = h("input", { value: s.testo, placeholder: "Cosa fare" }); t.addEventListener("change", () => s.tipo = t.value); d.addEventListener("input", () => s.data = d.value); o.addEventListener("input", () => s.ora = o.value); x.addEventListener("input", () => s.testo = x.value);
     return h("div", { class: "passo" }, h("div", { class: "due" }, campo("Tipo", t), campo("Data", d), campo("Ora (facoltativa)", o), campo("Cosa fare", x)), h("div", null, btn("Togli", "", () => { D.passi.splice(i, 1); disegna(); }))); };
-  const nt = h("textarea", { rows: 5, value: D.testo, placeholder: "Detta, scrivi o incolla il riassunto di Plaud. In inglese le tue considerazioni." }); nt.addEventListener("input", () => D.testo = nt.value);
+  const nt = h("textarea", { rows: 5, value: D.testo, placeholder: "Detta, scrivi o incolla il riassunto di Plaud." }); nt.addEventListener("input", () => D.testo = nt.value);
+  const nc = h("textarea", { rows: 3, value: D.cons, placeholder: "Your view, next move, risks" }); nc.addEventListener("input", () => D.cons = nc.value);
   const dm = h("input", { type: "checkbox", checked: D.demo }); dm.addEventListener("change", () => { D.demo = dm.checked; disegna(); });
   const pz = h("input", { type: "checkbox", checked: !!D.pausa }); pz.addEventListener("change", () => D.pausa = pz.checked);
   return [h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [luogo(a), vuoti ? vuoti + " tentativi senza risposta" : ""].filter(Boolean).join(" · "))), righeRec(a), h("div", { class: "due" }, campo("Attività", tipo), campo("Data", inp("data", { type: "date" })), campo("Con chi", inp("contatto")), campo("Durata (h)", inp("durata", { type: "number", min: 0, step: .25, value: D.durata || "" })))),
   h("section", { class: "sez" }, h("h2", null, "Com'è andata?"), h("div", { class: "due" }, E.map(e => btn(NE[e] || e, "g", () => scegli(e), { "aria-pressed": String(D.esito === e) })))),
-  campo("Cosa è emerso", nt),
+  campo("Fatti emersi", nt), campo("Considerazioni tue, in inglese (non vanno al cliente)", nc),
+  bloccoClasse(a, D),
   D.esito && h("section", { class: "card" }, h("h2", null, "Prossimo passo"), h("p", { class: "nota" }, D.perche), D.passi.map(passo), h("label", { class: "sp" }, pz, "Metti l'azienda in pausa"), h("div", null, btn("+ Altro passo", "", () => { D.passi.push({ tipo: "Telefonata", data: iso(G.piuLav(G.oggi(), G.REGOLE.richiamoGg)), ora: "", testo: "" }); disegna(); }))),
   h("section", { class: "card" }, h("label", { class: "sp" }, dm, h("span", null, h("b", null, "Ha chiesto una demo."), " Crea una richiesta aperta.")), D.demo && h("div", { class: "due" }, G.PRODOTTI.map(x => { const c = h("input", { type: "checkbox", checked: D.prod.includes(x) }); c.addEventListener("change", () => D.prod = c.checked ? D.prod.concat(x) : D.prod.filter(y => y !== x)); return h("label", { class: "sp" }, c, x.replace(" (RM21 Pro)", "")); }))),
   btn(ctx.r || p.nuovi.some(n => n.a === a) ? "Salva e vai alla prossima" : "Salva", "n g", e => lavora(e.target, () => salva(a, D, vuoti))), btn("Annulla", "", () => vai("oggi"))];
 }
 async function salva(a, D, vuoti) {
   if (!D.esito) throw Error("scegli com'è andata"); if (!pd(D.data)) throw Error("manca la data"); if (pd(D.data) > G.oggi()) throw Error("la data è nel futuro: usa il prossimo passo"); if (D.passi.some(s => !pd(s.data))) throw Error("manca la data del prossimo passo"); if (D.demo && !D.prod.length) throw Error("indica almeno un prodotto per la demo");
+  const cam = cambi(a, D.cl); if (cam.testo && !D.motivo.trim()) { D.apri = true; disegna(); throw Error("scrivi il motivo del cambio di classificazione"); }
+  const nota = [D.cons.trim() && "Considerations: " + D.cons.trim(), cam.testo && "Classificazione: " + cam.testo + ". Motivo: " + D.motivo.trim()].filter(Boolean).join("\n");
   const no = D.esito === "Non risponde", base = no ? "Non risponde (tentativo " + (vuoti + 1) + " di " + G.REGOLE.tentativi + ")" : D.esito === "Email inviata" ? "Email inviata" : "", ris = [base, D.testo.trim()].filter(Boolean).join(". ") || D.esito;
   let id = D.fatto; const r = ctx.r;
-  if (!id) { if (r && r.Registro === "Attività") { await B.set("Interazioni", r, { Data: D.data, Stato: "Fatta", Tipo: D.tipo, Contatto: D.contatto, Esito: G.ESITO[D.esito], Risultato: ris, "Durata (h)": D.durata || "" }); id = r.ID; }
-    else { id = await nuovaAtt({ az: a, tipo: D.tipo, data: D.data, stato: "Fatta", contatto: D.contatto, obiettivo: r ? pulisci(r.Obiettivo) : "Primo contatto", esito: G.ESITO[D.esito], risultato: ris, durata: D.durata }); if (r) await B.set("Interazioni", r, { Stato: "Fatta" }); } D.fatto = id; }
+  if (!id) { if (r && r.Registro === "Attività") { await B.set("Interazioni", r, { Data: D.data, Stato: "Fatta", Tipo: D.tipo, Contatto: D.contatto, Esito: G.ESITO[D.esito], Risultato: ris, "Durata (h)": D.durata || "", Note: [r.Note, nota].filter(Boolean).join("\n") }); id = r.ID; }
+    else { id = await nuovaAtt({ az: a, tipo: D.tipo, data: D.data, stato: "Fatta", contatto: D.contatto, obiettivo: r ? pulisci(r.Obiettivo) : "Primo contatto", esito: G.ESITO[D.esito], risultato: ris, durata: D.durata, note: nota }); if (r) await B.set("Interazioni", r, { Stato: "Fatta" }); } D.fatto = id; }
   while (D.passi.length) { const s = D.passi[0]; await nuovaAtt({ az: a, tipo: s.tipo, data: s.data, ora: s.ora, stato: "Da fare", contatto: D.contatto, obiettivo: s.testo, note: "Da " + id }); D.passi.shift(); }
   if (D.demo && !D.rd) { await B.fresh("Richieste demo"); D.rd = B.nextId("Richieste demo", "ID richiesta", "RD-"); const op = M["Opportunità"].filter(x => x["ID azienda"] === a["ID azienda"] && !/^(Vinta|Persa)$/.test(x.Fase)); await B.add("Richieste demo", { "ID richiesta": D.rd, Data: D.data, "ID azienda": a["ID azienda"], Azienda: a.Azienda, Tipo: /Golf|Sviluppi/.test(a.Vista) ? "Cliente" : "Dealer", Contatto: D.contatto, Prodotti: D.prod, Note: D.testo.trim(), Stato: "Aperta", Origine: id, Provincia: a.Provincia, "ID opportunità": op.length === 1 ? op[0]["ID opportunità"] : "" }); }
-  const ch = { "Ultimo contatto": D.data }, i = ORD.indexOf(a.Stato || "Da verificare"); if (D.pausa) ch.Stato = "In pausa"; else if (!no && i >= 0 && i < 3) ch.Stato = "Contattato"; if (!no || D.pausa) await B.set("Aziende", a, ch);
-  dico(a.Azienda + ": registrata" + (D.pausa ? ", in pausa" : "") + (B.live ? "" : " (prova)")); vai("oggi");
+  const ch = { "Ultimo contatto": D.data }, i = ORD.indexOf(a.Stato || "Da verificare"); Object.assign(ch, cam.ch); if (D.pausa) ch.Stato = "In pausa"; else if (!cam.ch.Stato && !no && i >= 0 && i < 3) ch.Stato = "Contattato"; if (no) delete ch["Ultimo contatto"]; if (Object.keys(ch).length) await B.set("Aziende", a, ch);
+  ultimaReg = id; dico(a.Azienda + ": registrata" + (D.pausa ? ", in pausa" : "") + (B.live ? "" : " (prova)")); vai("oggi");
+}
+
+// ---------- Classificazione ----------
+let kl = null;
+const lista = s => String(s || "").split(/\s*,\s*/).filter(Boolean);
+const classe = a => ({ p: a["Priorità proposta"] || "", r: a.Ruolo || "", s: a.Stato || "", i: a["Prodotto interesse"] || "", m: lista(a.Marchi) });
+function cambi(a, c) {
+  const o = classe(a), ch = {}, t = []; const cfr = (k, n, f) => { if (c[k] !== o[k]) { ch[f] = c[k]; t.push(n + " da " + (o[k] || "vuoto") + " a " + (c[k] || "vuoto")); } };
+  cfr("p", "priorità", "Priorità proposta"); cfr("r", "ruolo", "Ruolo"); cfr("s", "stato", "Stato"); cfr("i", "prodotto d'interesse", "Prodotto interesse");
+  if (ch.Ruolo && G.RUOLO[ch.Ruolo] && G.RUOLO[ch.Ruolo] !== a.Vista) ch.Vista = G.RUOLO[ch.Ruolo];
+  const pi = c.m.filter(x => !o.m.includes(x)), me = o.m.filter(x => !c.m.includes(x)); if (pi.length || me.length) { ch.Marchi = c.m.slice(); t.push("marchi " + [pi.length && "+ " + pi.join(", "), me.length && "– " + me.join(", ")].filter(Boolean).join(" ")); }
+  return { ch, testo: t.join("; ") };
+}
+function bloccoClasse(a, D, azione) {
+  const c = D.cl, con = (l, v) => l.includes(v) ? l : [v].concat(l), s = (k, l) => { const e = sel(con(l, c[k]), c[k]); e.addEventListener("change", () => c[k] = e.value); return e; };
+  const mo = h("input", { value: D.motivo, placeholder: "Es. decide a marzo, budget confermato" }); mo.addEventListener("input", () => D.motivo = mo.value);
+  const d = h("details", { class: "card", open: !!D.apri }, h("summary", { style: "min-height:32px;font-weight:700;cursor:pointer" }, azione ? "Classificazione" : "È cambiato qualcosa sull'azienda?"),
+    h("div", { class: "sez" }, h("div", { class: "due" }, campo("Priorità", s("p", ["A", "B", "C"])), campo("Stato", s("s", G.STATI)), campo("Ruolo", s("r", Object.keys(G.RUOLO))), campo("Prodotto d'interesse", s("i", G.PRODOTTI.map(x => x.replace(" (RM21 Pro)", ""))))),
+      h("b", { style: "font-size:14px" }, "Marchi che tratta o usa"), h("div", { class: "due" }, [...new Set(G.MARCHI.concat(c.m))].map(x => { const k = h("input", { type: "checkbox", checked: c.m.includes(x) }); k.addEventListener("change", () => c.m = k.checked ? c.m.concat(x) : c.m.filter(y => y !== x)); return h("label", { class: "sp" }, k, x); })),
+      campo("Motivo del cambio", mo), azione && h("div", null, azione)));
+  d.addEventListener("toggle", () => D.apri = d.open); return d;
+}
+
+// ---------- Report di un'attività ----------
+function apriReport(r) {
+  const passi = M.Interazioni.filter(x => new RegExp("(^|\\n)Da " + r.ID + "($|\\n)").test(x.Note || "")), rd = M["Richieste demo"].filter(x => x.Origine === r.ID), a = az(r["ID azienda"]); let cli = false;
+  const foglio = h("div", { class: "foglio", contentEditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Testo del report, modificabile" });
+  const riempi = () => { const par = (t, x) => x ? [h("h4", null, t), h("p", null, x)] : [], riga = (k, v) => v ? h("tr", null, h("th", null, k), h("td", null, v)) : null, cons = P.consid(r), note = String(r.Note || "").split("\n").filter(x => !/^Da [A-Z]+-\d+$/.test(x)).join("\n");
+    foglio.replaceChildren(...[h("div", { class: "nota" }, "FJDynamics Italia · Sport & Landscape"), h("h3", null, "Report " + (r.Tipo || "attività").toLowerCase()), h("table", null, h("tbody", null, riga("Azienda", [a.Azienda, luogo(a)].filter(Boolean).join(", ")), riga("Data", it(r.Data) + (r["Ora inizio"] ? ", ore " + r["Ora inizio"] : "")), riga("Con chi", r.Contatto), !cli && riga("Riferimento", r.ID), !cli && riga("Esito", r.Esito), !cli && r["Durata (h)"] ? riga("Durata", String(r["Durata (h)"]).replace(".", ",") + " h") : null)),
+      par("Obiettivo", pulisci(r.Obiettivo)), par("Cosa è emerso", r.Risultato), !cli && !cons ? par("Note", note) : null, !cli && cons ? par("Considerazioni e classificazione", note.replace(/^Considerations: /m, "")) : null,
+      par("Prossimi passi", passi.map(x => it(x.Data) + (x["Ora inizio"] ? ", ore " + x["Ora inizio"] : "") + ": " + x.Tipo + (pulisci(x.Obiettivo) ? ", " + pulisci(x.Obiettivo) : "")).join("\n")), par("Demo richiesta", rd.map(x => String(x.Prodotti).replace(/ \(RM21 Pro\)/g, "")).join("\n")), cli ? h("p", { style: "margin-top:22px" }, "Paolo Capelli\nCountry Manager FJDynamics Italia") : null].flat().filter(Boolean));
+    av.hidden = !cli; vi.setAttribute("aria-pressed", String(!cli)); vc.setAttribute("aria-pressed", String(cli)); };
+  const chiudi = () => { ov.remove(); document.body.classList.remove("rep"); }, vi = btn("Interno", "", () => { cli = false; riempi(); }), vc = btn("Per il cliente", "", () => { cli = true; riempi(); }), av = h("p", { class: "nota", hidden: true }, "Rileggi prima di inviarlo: nelle attività registrate con l'app precedente i fatti possono contenere anche tue valutazioni. Puoi correggere il testo qui.");
+  const ov = h("div", { id: "report", role: "dialog", "aria-modal": "true", "aria-label": "Report attività" }, h("div", { class: "bar" }, h("div", { class: "azioni" }, vi, vc, btn("Copia", "n", async e => { const t = foglio.innerText; try { await navigator.clipboard.writeText(t); } catch (x) { const z = h("textarea", { value: t }); ov.append(z); z.select(); document.execCommand("copy"); z.remove(); } e.target.textContent = "Copiato"; setTimeout(() => e.target.textContent = "Copia", 1500); }), btn("Stampa o PDF", "", () => print()), btn("Chiudi", "", chiudi)), av), foglio);
+  ov.addEventListener("keydown", e => { if (e.key === "Escape") chiudi(); }); document.body.append(ov); document.body.classList.add("rep"); riempi(); vi.focus();
 }
 
 // ---------- Aziende ----------
@@ -113,11 +154,14 @@ function vAziende() {
   const a = az(scheda), id = scheda, l = M.Interazioni.filter(r => r["ID azienda"] === id).sort((x, y) => (pd(y.Data) || 0) - (pd(x.Data) || 0)), ap = l.filter(r => /^(Da fare|Da confermare|Confermata)$/.test(r.Stato)).reverse(), fa = l.filter(r => r.Stato === "Fatta" && r.Registro !== "Scheda incontro"), op = M["Opportunità"].filter(o => o["ID azienda"] === id), con = M.Contatti.filter(c => c["ID azienda"] === id);
   const f = {}; const fi = (k, t, p) => campo(t, f[k] = h("input", p));
   const dt = h("details", null, h("summary", { style: "min-height:44px;font-weight:600;cursor:pointer" }, "+ Nuovo contatto"), h("div", { class: "due" }, fi("Nome", "Nome e cognome"), fi("Ruolo", "Ruolo"), fi("Email", "Email", { type: "email" }), fi("Telefono", "Telefono", { type: "tel" })), h("div", { style: "margin-top:10px" }, btn("Aggiungi", "n", e => lavora(e.target, async () => { const n = f.Nome.value.trim(); if (!n) throw Error("scrivi il nome"); if (con.some(c => String(c.Nome).toLowerCase() === n.toLowerCase())) throw Error("contatto già presente"); await B.fresh("Contatti"); await B.add("Contatti", { "ID contatto": B.nextId("Contatti", "ID contatto", "C-"), "ID azienda": id, Azienda: a.Azienda, Nome: n, Ruolo: f.Ruolo.value.trim() ? [f.Ruolo.value.trim().replace(/,/g, " /")] : "", Email: f.Email.value.trim(), Telefono: f.Telefono.value.trim(), Principale: "No" }); dico("Contatto aggiunto"); disegna(); }))));
-  const st = sel([...new Set([a.Stato || "", "Da verificare", "Contattato", "Interessato", "In pausa", "Scartato", "Firmato / cliente"])], a.Stato || ""); st.addEventListener("change", () => lavora(st, async () => { await B.set("Aziende", a, { Stato: st.value }); st.disabled = false; dico("Stato aggiornato"); disegna(); }));
-  return [btn("← Cerca un'altra azienda", "", () => { scheda = null; disegna(); }), h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [id, a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a)].filter(Boolean).join(" · "))), righeRec(a), campo("Stato", st), btn("Registra un'attività", "p", () => vai("registra", { a })), dt),
+  const K = kl && kl.id === id ? kl : (kl = { id, cl: classe(a), motivo: "" });
+  const sc = btn("Salva classificazione", "n", e => lavora(e.target, async () => { const c = cambi(a, K.cl); if (!c.testo) throw Error("non hai cambiato nulla"); if (!K.motivo.trim()) throw Error("scrivi il motivo");
+    await B.set("Aziende", a, c.ch); const u = fa[0], riga = "Classificazione: " + c.testo + ". Motivo: " + K.motivo.trim() + " (" + it(iso(new Date())) + ")";
+    if (u) await B.set("Interazioni", u, { Note: [u.Note, riga].filter(Boolean).join("\n") }); else await B.set("Aziende", a, { "Motivo priorità": [a["Motivo priorità"], riga].filter(Boolean).join("\n") }); kl = null; dico("Classificazione aggiornata"); disegna(); }));
+  return [btn("← Cerca un'altra azienda", "", () => { scheda = null; disegna(); }), h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [id, a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a)].filter(Boolean).join(" · "))), righeRec(a), bloccoClasse(a, K, sc), btn("Registra un'attività", "p", () => vai("registra", { a })), dt),
   op.length ? h("section", { class: "sez" }, h("h2", null, "Opportunità"), h("div", { class: "lista" }, op.map(o => h("div", null, h("span", null, h("b", null, o["Nome opportunità"]), h("br"), [o.Fase, o["Valore (€)"] && "€ " + B.num(o["Valore (€)"]).toLocaleString("it-IT")].filter(Boolean).join(" · ")))))) : null,
   ap.length ? h("section", { class: "sez" }, h("h2", null, "Da fare"), h("div", { class: "lista" }, ap.map(r => h("div", null, h("span", null, h("b", null, it(r.Data) + (r["Ora inizio"] ? " " + r["Ora inizio"] : "") + " · " + r.Tipo), h("br"), pulisci(r.Obiettivo)), r.Registro === "Demo" ? null : btn("Registra", "", () => vai("registra", { a, r })))))) : null,
-  h("section", { class: "sez" }, h("h2", null, "Storico"), fa.length ? h("div", { class: "card", style: "gap:0" }, fa.map(r => h("div", { class: "tempo" }, h("b", null, it(r.Data) + " · " + r.Tipo + (r.Esito ? " · " + r.Esito : "")), [r.Contatto, r.Risultato, r.Note].filter(Boolean).join("\n")))) : h("p", { class: "nota" }, "Nessuna attività registrata."))];
+  h("section", { class: "sez" }, h("h2", null, "Storico"), fa.length ? h("div", { class: "card", style: "gap:0" }, fa.map(r => h("div", { class: "tempo" }, h("b", null, it(r.Data) + " · " + r.Tipo + (r.Esito ? " · " + r.Esito : "")), [r.Contatto, r.Risultato, r.Note].filter(Boolean).join("\n"), h("div", null, btn("Report", "", () => apriReport(r)))))) : h("p", { class: "nota" }, "Nessuna attività registrata."))];
 }
 
 // ---------- Chiusura ----------

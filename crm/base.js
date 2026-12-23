@@ -1,7 +1,7 @@
 // Accesso alla Base: letture per nome di campo, scritture vere solo se la modalità è attiva.
 // In prova ogni modifica resta nel modello in memoria e si perde ricaricando.
 import { bitable, FieldType as T } from "https://cdn.jsdelivr.net/npm/@lark-base-open/js-sdk@1.0.2/+esm";
-import * as IX from "./interazioni.js?v=8062994";
+import * as IX from "./interazioni.js?v=8063823";
 
 export const M = {};          // righe per tabella: { campo: testo, _id: record }
 export let live = false;
@@ -92,6 +92,7 @@ export async function set(name, row, ch) {
     for (const k in ch) if (by[k]) f[by[k].id] = await enc(name, by[k], ch[k]);
     await TB[name].setRecord(row._id, { fields: f });
   } else simulate++;
-  const cur = M[name].find(r => r._id === row._id) || row; Object.assign(cur, ch); Object.assign(row, ch);
+  const cur = M[name].find(r => r._id === row._id) || row; const loc = Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v]));
+  Object.assign(cur, loc); Object.assign(row, loc);
 }
 export const nextId = (name, field, pre) => pre + String(Math.max(0, ...M[name].map(r => String(r[field] || "")).filter(x => x.startsWith(pre)).map(x => +(x.match(/(\d+)$/) || [0, 0])[1])) + 1).padStart(4, "0");

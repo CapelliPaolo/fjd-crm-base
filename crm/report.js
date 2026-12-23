@@ -1,12 +1,14 @@
 // Daily report FJD: i 13 campi del modulo Lark, con le stesse regole dell'app attuale. Importi in $.
-import { M, pd, iso, num } from "./base.js?v=8062994";
-import { piuLav } from "./regole.js?v=8062994";
+import { M, pd, iso, num } from "./base.js?v=8063823";
+import { piuLav } from "./regole.js?v=8063823";
 export const CAMPI = [["tgt", "Monthly Order Target (USD)"], ["ach", "Achieved to Date (USD)"], ["fc", "Month-End Forecast (USD)"], ["st", "Monthly Status"], ["no", "Today's New Orders (USD)"], ["cash", "Today's Cash Collected (USD)"], ["pipe", "Today's New Qualified Pipeline (USD)"], ["res", "Today's Most Important Result", 1], ["opp", "Key Opportunity Changes", 1], ["risk", "Biggest Risk | Bad News", 1], ["sup", "Support | Decision Needed", 1], ["jud", "Updated Business Judgment", 1], ["tmr", "Tomorrow's 3 Measurable Results", 1]];
 const TI = { "Telefonata": "Call", "Email": "Email", "Video call": "Video call", "Incontro": "Meeting", "Call di qualifica": "Qualification call", "Visita dealer": "Dealer visit", "Visita utilizzatore": "Customer visit", "Visita cliente": "Customer visit", "Sopralluogo": "Site survey", "Demo / prova": "Demo / trial", "Demo": "Demo", "Offerta": "Quote", "Negoziazione": "Negotiation", "Onboarding dealer": "Dealer onboarding", "Consegna": "Delivery", "Avviamento macchine": "Machine start-up", "Fiera / evento": "Trade show", "Formazione / onboarding": "Training", "Riunione interna FJD": "FJD meeting", "Riunione FJD": "FJD meeting", "Call / video": "Call / video", "Altro": "Other" };
 const ES = { "Impegno ottenuto": "commitment obtained", "Impegno parziale": "partial commitment", "Nessun impegno": "no commitment" };
 const FA = { "Qualificata": "Qualified", "Sopralluogo": "Site survey", "Offerta": "Quote", "Negoziazione": "Negotiation" };
 const RK = { "Negoziazione": 6, "Offerta": 5, "Demo / prova": 4, "Sopralluogo": 3, "Visita utilizzatore": 3, "Visita dealer": 3, "Onboarding dealer": 3, "Call di qualifica": 2, "Fiera / evento": 2 }, RE = { "Impegno ottenuto": 3, "Impegno parziale": 2, "Nessun impegno": 1 };
 const PROB = { Lead: .05, Qualificata: .15, Sopralluogo: .25, Demo: .35, Offerta: .5, Negoziazione: .75 };
+// Note dell'attività: «Considerations: …» fino alla riga di classificazione
+export const consid = r => { const m = String(r.Note || "").match(/Considerations: ([\s\S]*?)(?=\nClassificazione: |$)/); return m ? m[1].trim() : ""; };
 const t1 = s => String(s || "").replace(/\s+/g, " ").trim();
 const par = re => { const r = M.Parametri.find(x => re.test(x.Parametro || "")); return r ? num(r.Valore) : 0; };
 const same = (s, d) => { const x = pd(s); return !!x && iso(x) === iso(d); };
@@ -36,5 +38,5 @@ export function daily(d0, cash) {
   if (T.length < 3) M.Interazioni.filter(r => r.Registro === "Attività" && r.Stato === "Da fare" && pd(r.Data) && pd(r.Data) <= d).forEach(r => T.length < 3 && T.push(az(r) + " – " + (TI[r.Tipo] || r.Tipo) + " (overdue)"));
   return { rate, tgt, v: { tgt: tgt ? "$" + String(Math.round(tgt)).replace(/\B(?=(\d{3})+$)/g, ",") : "", ach: usd(ach), fc: usd(fc), st, no: usd(sum(won)), cash: "$" + (Number(cash) || 0), pipe: usd(sum(O.filter(o => same(o["Data registrazione"], d) && !/^(Lead|Persa)$/.test(o.Fase)))),
     res: res[0] ? res[0].t : "", opp: chg.join("\n") || "No changes today", risk: rk.slice(0, 2).map(x => "• " + x.t + " | Impact: " + (x.v ? usd(x.v) + " at risk" : "to assess") + " | Action: " + x.a + " | Owner: Paolo Capelli | Deadline: " + d1.toLocaleDateString("it-IT")).join("\n") || temi("Criticità").slice(0, 2).map(r => "• " + r[2] + (r[3] ? " – " + t1(r[3]) : "")).join("\n") || "None",
-    sup: temi("Supporto FJD").map(r => "• " + r[2] + " | Recommendation: " + t1(r[3]) + " | Deadline: | Impact: " + (r[4] || "")).join("\n") || "None", jud: acts.filter(r => r.Risultato && !/^(Non risponde|Email inviata)/.test(r.Risultato)).map(r => "• " + az(r) + ": " + t1(r.Risultato)).join("\n"), tmr: T.slice(0, 3).map((x, i) => (i + 1) + ". " + x).join("\n") } };
+    sup: temi("Supporto FJD").map(r => "• " + r[2] + " | Recommendation: " + t1(r[3]) + " | Deadline: | Impact: " + (r[4] || "")).join("\n") || "None", jud: acts.map(r => [r, consid(r) || (/^(Non risponde|Email inviata)/.test(r.Risultato || "") ? "" : r.Risultato)]).filter(x => x[1]).map(x => "• " + az(x[0]) + ": " + t1(x[1])).join("\n"), tmr: T.slice(0, 3).map((x, i) => (i + 1) + ". " + x).join("\n") } };
 }
