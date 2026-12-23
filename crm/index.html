@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FJD Italia | CRM quotidiano</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="stile.css?v=8062994">
+</head>
+<body>
+<div id="barra" hidden></div>
+<header>
+  <div class="riga"><h1 id="titolo">Oggi</h1><span id="data"></span></div>
+  <div id="ritmo"></div>
+  <nav id="schede" aria-label="Sezioni">
+    <button type="button" data-v="oggi">Oggi</button>
+    <button type="button" data-v="registra">Registra</button>
+    <button type="button" data-v="aziende">Aziende</button>
+    <button type="button" data-v="chiusura">Chiusura</button>
+  </nav>
+</header>
+<main id="vista"><p class="nota">Collegamento alla Base…</p></main>
+<div id="avviso" role="status" aria-live="polite"></div>
+<script type="module">
+import("./app.js?v=8062994").catch(e => { document.getElementById("vista").textContent = "App non caricata: " + e.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+// Ritmo di prospezione: tutte le regole stanno qui.
+import { pd, iso } from "./base.js?v=8062994";
+export const REGOLE = { nuoviAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 3 };
+export const TIPI = ["Telefonata", "Email", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
+export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
+const FISSE = ["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"];
+const REG = ["Piemonte", "Valle d'Aosta", "Liguria", "Lombardia", "Emilia-Romagna", "Veneto", "Trentino-Alto Adige", "Friuli-Venezia Giulia", "Toscana"];
+const FUORI = ["Scartato", "Firmato / cliente", "In pausa"];
+function pasquetta(y) { const a = y % 19, b = y / 100 | 0, c = y % 100, h = (19 * a + b - (b / 4 | 0) - ((b - ((b + 8) / 25 | 0) + 1) / 3 | 0) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * (c / 4 | 0) - h - c % 4) % 7, m = (a + 11 * h + 22 * l) / 451 | 0, n = h + l - 7 * m + 114; return iso(new Date(y, (n / 31 | 0) - 1, n % 31 + 2)); }
+export const oggi = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+export const lavorativo = d => d.getDay() % 6 !== 0 && !FISSE.includes(iso(d).slice(5)) && iso(d) !== pasquetta(d.getFullYear());
+export function piuLav(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (lavorativo(x)) n--; } return x; }
+export function piuSett(d, n) { const x = new Date(d); x.setDate(x.getDate() + 7 * n); while (!lavorativo(x)) x.setDate(x.getDate() + 1); return x; }
+
+export const interna = r => /Riunione interna|Formazione/.test(r.Tipo || "");
+export const nonRisp = r => /^Non risponde/i.test(String(r.Risultato || ""));
+const fatto = r => r.Stato === "Fatta" && r.Registro !== "Scheda incontro";
+const aperto = r => /^(Da fare|Da confermare|Confermata|Richiesta|In corso)$/.test(r.Stato) && r.Registro !== "Scheda incontro";
+export function tentativi(M, id) {   // tentativi a vuoto dopo l'ultimo contatto vero
+  const l = M.Interazioni.filter(r => r["ID azienda"] === id && fatto(r)).sort((a, b) => pd(b.Data) - pd(a.Data) || String(b.ID).localeCompare(String(a.ID))); let n = 0;
+  for (const r of l) { if (nonRisp(r)) n++; else break; } return n;
+}
+function gruppo(a) { const p = a["Priorità proposta"], v = a.Vista, g = v === "Golf e campi pratica"; return v === "Sviluppi futuri" ? -1 : p === "A" ? (g ? 1 : 0) : p === "B" ? (g ? 3 : 2) : -1; }
+export function piano(M, saltati = []) {
+  const t = oggi(), ts = iso(t), by = {};
+  for (const r of M.Interazioni) { const id = r["ID azienda"]; if (!id) continue; const z = by[id] = by[id] || { vere: 0, vuoti: [], aperti: 0, prima: null };
+    if (aperto(r)) z.aperti++; else if (fatto(r) && !interna(r)) { const d = pd(r.Data); if (nonRisp(r)) z.vuoti.push(d); else z.vere++; if (d && (!z.prima || d < z.prima)) z.prima = d; } }
+  const richiami = M.Interazioni.filter(r => aperto(r) && r.Registro !== "Demo" && pd(r.Data) && pd(r.Data) <= t)
+    .sort((a, b) => (String(a["Ora inizio"] || "99")).localeCompare(String(b["Ora inizio"] || "99")) || pd(a.Data) - pd(b.Data));
+  const demo = M.Interazioni.filter(r => aperto(r) && r.Registro === "Demo" && iso(pd(r.Data) || new Date(0)) === ts);
+  const nuovi = [], orfani = [];
+  for (const a of M.Aziende) { if (FUORI.includes(a.Stato)) continue; const id = a["ID azienda"], z = by[id];
+    if (z && z.aperti) continue;
+    if (z && z.vere) { orfani.push(a); continue; }
+    const g = gruppo(a);
+    if (z && z.vuoti.length) { const u = new Date(Math.max(...z.vuoti)); if (piuLav(u, REGOLE.richiamoGg) > t) continue; nuovi.push({ a, g: g < 0 ? 4 : g, n: z.vuoti.length }); continue; }
+    if (g >= 0) nuovi.push({ a, g, n: 0 }); }
+  const rr = x => { const i = REG.indexOf(String(x || "").trim()); return i < 0 ? REG.length : i; };
+  nuovi.sort((x, y) => x.g - y.g || (y.n > 0) - (x.n > 0) || rr(x.a.Regione) - rr(y.a.Regione) || String(x.a.Azienda).localeCompare(String(y.a.Azienda)));
+  const ultimo = {}; for (const r of M.Interazioni) if (fatto(r) && pd(r.Data)) { const k = r["ID azienda"]; if (!ultimo[k] || pd(r.Data) > pd(ultimo[k].Data)) ultimo[k] = r; }
+  const PR = { A: 0, B: 1 }; orfani.sort((x, y) => (PR[x["Priorità proposta"]] ?? 2) - (PR[y["Priorità proposta"]] ?? 2) || pd(ultimo[x["ID azienda"]].Data) - pd(ultimo[y["ID azienda"]].Data));
+  const fattiOggi = M.Interazioni.filter(r => fatto(r) && r.Registro === "Attività" && !interna(r) && iso(pd(r.Data) || new Date(0)) === ts);
+  const nuoviOggi = new Set(fattiOggi.map(r => r["ID azienda"]).filter(id => by[id] && by[id].prima && iso(by[id].prima) === ts)).size;
+  const richFatti = new Set(fattiOggi.map(r => r["ID azienda"]).filter(id => by[id] && by[id].prima && iso(by[id].prima) !== ts)).size;
+  return { richiami, demo, nuovi: nuovi.filter(x => !saltati.includes(x.a["ID azienda"])), totNuovi: nuovi.length, orfani, ultimo, nuoviOggi, richFatti, fattiOggi };
+}
+// Prossimo passo proposto per ogni esito
+export function proposta(esito, tipo, vuoti) {
+  const t = oggi();
+  if (esito === "Non risponde") return vuoti + 1 >= REGOLE.tentativi
+    ? { tipo: "Email", data: iso(piuLav(t, 1)), testo: "Email dopo " + REGOLE.tentativi + " telefonate senza risposta", perche: "Terzo tentativo a vuoto: si passa all'email." }
+    : { tipo: "Telefonata", data: iso(piuLav(t, REGOLE.richiamoGg)), testo: "Richiamo", perche: "Tentativo " + (vuoti + 1) + " di " + REGOLE.tentativi + ": richiamo dopo " + REGOLE.richiamoGg + " giorni lavorativi." };
+  if (esito === "Email inviata") return vuoti >= REGOLE.tentativi
+    ? { pausa: true, perche: "Dopo " + REGOLE.tentativi + " telefonate a vuoto e l'email, l'azienda va in pausa." }
+    : { tipo: "Telefonata", data: iso(piuLav(t, REGOLE.richiamoGg)), testo: "Richiamo dopo email", perche: "Richiamo dopo " + REGOLE.richiamoGg + " giorni lavorativi." };
+  if (esito === "Interessato") return { tipo: "Video call", data: iso(piuLav(t, 5)), testo: "Approfondimento", perche: "Entro una settimana. Con l'ora indicata diventa un appuntamento." };
+  if (esito === "Più avanti") return { tipo: "Telefonata", data: iso(piuSett(t, REGOLE.piuAvantiSettimane)), testo: "Richiamo", perche: "Dopo " + REGOLE.piuAvantiSettimane + " settimane, se il cliente non indica una data." };
+  return { pausa: true, perche: "L'azienda va in pausa ed esce dalla lista quotidiana." };
+}
+export const ESITO = { "Non risponde": "", "Email inviata": "", "Interessato": "Impegno ottenuto", "Più avanti": "Impegno parziale", "Non interessato": "Nessun impegno" };
