@@ -1,7 +1,7 @@
-import * as B from "./base.js?v=8100312";
-import * as G from "./regole.js?v=8100312";
-import * as P from "./report.js?v=8100312";
-import * as Sc from "./schede.js?v=8100312";
+import * as B from "./base.js?v=8101325";
+import * as G from "./regole.js?v=8101325";
+import * as P from "./report.js?v=8101325";
+import * as Sc from "./schede.js?v=8101325";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const btn = (t, c, f, p) => h("button", { type: "button", class: "b " + c, on: { click: f }, ...p }, t);

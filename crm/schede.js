@@ -1,7 +1,7 @@
 // Scheda incontro unica: vale per qualsiasi incontro, passato o da preparare.
 // I problemi non risolti di un'azienda si riportano da soli nella scheda successiva.
-import * as B from "./base.js?v=8100312";
-import * as G from "./regole.js?v=8100312";
+import * as B from "./base.js?v=8101325";
+import * as G from "./regole.js?v=8101325";
 const { M, iso, pd } = B;
 export const INCONTRI = ["Incontro", "Sopralluogo", "Visita dealer", "Visita utilizzatore", "Visita cliente", "Video call", "Call di qualifica", "Call / video", "Consegna", "Avviamento macchine", "Assistenza in campo", "Fiera / evento", "Riunione FJD", "Riunione interna FJD", "Formazione / onboarding", "Formazione dealer"];
 export const incontro = r => INCONTRI.includes(r.Tipo) && r.Registro !== "Demo";

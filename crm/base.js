@@ -1,7 +1,7 @@
 // Accesso alla Base: letture per nome di campo, scritture vere solo se la modalità è attiva.
 // In prova ogni modifica resta nel modello in memoria e si perde ricaricando.
 import { bitable, FieldType as T } from "https://cdn.jsdelivr.net/npm/@lark-base-open/js-sdk@1.0.2/+esm";
-import * as IX from "./interazioni.js?v=8100312";
+import * as IX from "./interazioni.js?v=8101325";
 
 export const M = {};          // righe per tabella: { campo: testo, _id: record }
 export let live = false;
