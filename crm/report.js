@@ -1,6 +1,6 @@
 // Daily report FJD: i 13 campi del modulo Lark, con le stesse regole dell'app attuale. Importi in $.
-import { M, pd, iso, num } from "./base.js?v=8063823";
-import { piuLav } from "./regole.js?v=8063823";
+import { M, pd, iso, num } from "./base.js?v=8100312";
+import { piuLav } from "./regole.js?v=8100312";
 export const CAMPI = [["tgt", "Monthly Order Target (USD)"], ["ach", "Achieved to Date (USD)"], ["fc", "Month-End Forecast (USD)"], ["st", "Monthly Status"], ["no", "Today's New Orders (USD)"], ["cash", "Today's Cash Collected (USD)"], ["pipe", "Today's New Qualified Pipeline (USD)"], ["res", "Today's Most Important Result", 1], ["opp", "Key Opportunity Changes", 1], ["risk", "Biggest Risk | Bad News", 1], ["sup", "Support | Decision Needed", 1], ["jud", "Updated Business Judgment", 1], ["tmr", "Tomorrow's 3 Measurable Results", 1]];
 const TI = { "Telefonata": "Call", "Email": "Email", "Video call": "Video call", "Incontro": "Meeting", "Call di qualifica": "Qualification call", "Visita dealer": "Dealer visit", "Visita utilizzatore": "Customer visit", "Visita cliente": "Customer visit", "Sopralluogo": "Site survey", "Demo / prova": "Demo / trial", "Demo": "Demo", "Offerta": "Quote", "Negoziazione": "Negotiation", "Onboarding dealer": "Dealer onboarding", "Consegna": "Delivery", "Avviamento macchine": "Machine start-up", "Fiera / evento": "Trade show", "Formazione / onboarding": "Training", "Riunione interna FJD": "FJD meeting", "Riunione FJD": "FJD meeting", "Call / video": "Call / video", "Altro": "Other" };
 const ES = { "Impegno ottenuto": "commitment obtained", "Impegno parziale": "partial commitment", "Nessun impegno": "no commitment" };

@@ -6,7 +6,6 @@
 <title>FJD Italia | CRM quotidiano</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="stile.css?v=8063823">
 </head>
 <body>
 <div id="barra" hidden></div>
@@ -23,7 +22,11 @@
 <main id="vista"><p class="nota">Collegamento alla Base…</p></main>
 <div id="avviso" role="status" aria-live="polite"></div>
 <script type="module">
-import("./app.js?v=8063823").catch(e => { document.getElementById("vista").textContent = "App non caricata: " + e.message; });
+// La versione si legge sempre dal sito: un aggiornamento si vede alla prima riapertura.
+let v = Date.now().toString(36);
+try { v = (await (await fetch("versione.txt", { cache: "no-store" })).text()).trim() || v; } catch (e) { }
+const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "stile.css?v=" + v; document.head.append(c);
+import("./app.js?v=" + v).catch(e => { document.getElementById("vista").textContent = "App non caricata: " + e.message; });
 </script>
 </body>
 </html>
