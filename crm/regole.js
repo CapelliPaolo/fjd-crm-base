@@ -1,5 +1,5 @@
 // Ritmo di prospezione: tutte le regole stanno qui.
-import { pd, iso } from "./base.js?v=12241426";
+import { pd, iso } from "./base.js?v=12241429";
 export const REGOLE = { nuoviAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 5 };
 export const TIPI = ["Telefonata", "Email", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
 export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
@@ -18,6 +18,8 @@ export const lavorativo = d => d.getDay() % 6 !== 0 && !FISSE.includes(iso(d).sl
 export function piuLav(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (lavorativo(x)) n--; } return x; }
 export function piuSett(d, n) { const x = new Date(d); x.setDate(x.getDate() + 7 * n); while (!lavorativo(x)) x.setDate(x.getDate() + 1); return x; }
 
+// Le opportunità con un altro responsabile restano visibili ma non contano nei risultati di Paolo.
+export const mia = o => !o.Responsabile || o.Responsabile === "Paolo Capelli";
 export const interna = r => /Riunione interna|Formazione/.test(r.Tipo || "");
 export const nonRisp = r => /^Non risponde/i.test(String(r.Risultato || ""));
 const fatto = r => r.Stato === "Fatta" && r.Registro !== "Scheda incontro";
@@ -35,9 +37,11 @@ export function piano(M, saltati = []) {
     .sort((a, b) => (String(a["Ora inizio"] || "99")).localeCompare(String(b["Ora inizio"] || "99")) || pd(a.Data) - pd(b.Data));
   const demo = M.Interazioni.filter(r => aperto(r) && r.Registro === "Demo" && iso(pd(r.Data) || new Date(0)) === ts);
   const idx = {}; for (const c of M.Contatti) if (String(c.Telefono || "").replace(/\D/g, "").length > 5 || /@/.test(c.Email || "")) idx[c["ID azienda"]] = 1;
+  const altrui = {}; for (const o of M["Opportunità"] || []) if (!/^(Vinta|Persa)$/.test(o.Fase)) { const i = o["ID azienda"]; altrui[i] = altrui[i] !== false && !mia(o); }
   const nuovi = [], orfani = [];
   for (const a of M.Aziende) { if (FUORI.includes(a.Stato)) continue; const id = a["ID azienda"], z = by[id];
     if (z && z.aperti) continue;
+    if (altrui[id]) continue;
     if (z && z.vere) { orfani.push(a); continue; }
     const g = gruppo(a);
     if (z && z.vuoti.length) { const u = new Date(Math.max(...z.vuoti)); if (piuLav(u, REGOLE.richiamoGg) > t) continue; nuovi.push({ a, g: g < 0 ? 4 : g, n: z.vuoti.length }); continue; }

@@ -1,6 +1,7 @@
 // Calcoli: campi automatici delle opportunità, obiettivi della proposta FJD, report settimanale e mensile, cruscotto.
-import { M, pd, iso, num, live, leggi, set, add } from "./base.js?v=12241426";
-import { TI, ES, PROB } from "./report.js?v=12241426";
+import { M, pd, iso, num, live, leggi, set, add } from "./base.js?v=12241429";
+import { mia } from "./regole.js?v=12241429";
+import { TI, ES, PROB } from "./report.js?v=12241429";
 export const FASI = ["Lead", "Qualificata", "Sopralluogo", "Demo", "Offerta", "Negoziazione", "Vinta", "Persa"];
 const FA = { Lead: "Lead", Qualificata: "Qualified", Sopralluogo: "Site survey", Demo: "Demo", Offerta: "Quote", Negoziazione: "Negotiation" };
 const it = d => d.toLocaleDateString("it-IT"), en = d => d.toLocaleDateString("en-GB"), GG = 864e5, t1 = s => String(s || "").replace(/\s+/g, " ").trim();
@@ -14,7 +15,7 @@ export const aperta = o => !/^(Vinta|Persa)$/.test(o.Fase), val = o => num(o["Va
 const dentro = (d, a, b) => !!d && d >= a && d < b, somma = (l, f) => l.reduce((t, x) => t + f(x), 0);
 export const lunedi = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
 const azi = id => M.Aziende.find(a => a["ID azienda"] === id), nome = r => (azi(r["ID azienda"]) || r).Azienda || r["ID azienda"] || "";
-const opps = D => D["Opportunità"].filter(o => o["ID opportunità"]);
+const tutte = D => D["Opportunità"].filter(o => o["ID opportunità"]), opps = D => tutte(D).filter(mia);
 const att = D => D.Interazioni.filter(r => r.Registro === "Attività" && r.Stato === "Fatta");
 const reg = (D, k) => D.Interazioni.filter(r => r.Registro === k);
 const interno = id => { const a = azi(id); return !!a && (a["Tipo record"] === "Interno" || /\(interno\)/i.test(a.Azienda || "")); };
@@ -115,7 +116,7 @@ export async function cruscotto() {
   try {
     const D = { ...M }; for (const k of ["Interazioni", "Opportunità", "Obiettivi", "Storico settimanale"]) D[k] = (await leggi(k)) || [];
     const scrivi = async (t, r, x) => { const c = diversi(r, x); if (Object.keys(c).length) { await set(t, r, c); n++; } };
-    for (const o of opps(D)) await scrivi("Opportunità", o, derivati(o, D));
+    for (const o of tutte(D)) await scrivi("Opportunità", o, derivati(o, D));
     const m = mese(), O = opps(D), W = Math.round(somma(O.filter(o => o.Fase === "Vinta" && dentro(esito(o), inizio(), finestra(6).b)), val)), P = Math.round(somma(O.filter(aperta), pond));
     for (const r of D.Obiettivi) { if (!r.ID) continue; const q = String(r.Mese) === String(m), k = v(r, "Misura"), x = { "Mese corrente": q ? "Sì" : "" }; let e = null;
       if (k === "vendite_cum") { e = totale(D); e.txt += " · won " + E(W) + " + weighted pipeline " + E(P); x["Vinto €"] = W; x["Vinto + ponderato €"] = W + P; }

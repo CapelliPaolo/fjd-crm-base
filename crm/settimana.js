@@ -1,6 +1,6 @@
 // Chiusura della settimana: report FJD, obiettivi, temi, report mensile.
-import * as B from "./base.js?v=12241426";
-import * as K from "./calcoli.js?v=12241426";
+import * as B from "./base.js?v=12241429";
+import * as K from "./calcoli.js?v=12241429";
 const { M, iso, pd } = B, MOD = "https://oa.feishu.cn/report/record/detail?ruleId=7619290441646591183&routeFrom=/record/list", piu = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export function crea(u) {
   const { h, btn, col, campo, sel, it, dico, lavora, disegna, copia } = u; let W = null, me = null, T = { area: "Supporto FJD", prio: "Media", t: "", d: "" }, ap = {};

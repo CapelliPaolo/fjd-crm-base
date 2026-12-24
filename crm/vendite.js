@@ -1,27 +1,27 @@
 // Pipeline (opportunità) e nuova azienda.
-import * as B from "./base.js?v=12241426";
-import * as G from "./regole.js?v=12241426";
-import * as K from "./calcoli.js?v=12241426";
+import * as B from "./base.js?v=12241429";
+import * as G from "./regole.js?v=12241429";
+import * as K from "./calcoli.js?v=12241429";
 const { M, iso, pd, num } = B, Q = ["Ruolo", "Problema", "Soluzione attuale", "Capacità assistenza", "Decisore", "Budget e modalità", "Tempi"];
 export function crea(u) {
   const { h, btn, col, campo, sel, az, luogo, it, dico, lavora, cercaAz } = u, eur = n => "€ " + Math.round(n).toLocaleString("it-IT", { useGrouping: "always" }); let F = null, N = null, chiuse = false;
   const leg = (D, k, p, el) => { const e = h(el || "input", { value: D[k] ?? "", ...p }); e.addEventListener("input", () => D[k] = e.value); return e; };
   const scelta = (D, k, l, f) => { const v = D[k] || "", e = sel(l.includes(v) ? l : [v].concat(l), v); e.addEventListener("change", () => { D[k] = e.value; f && u.disegna(); }); return e; };
-  const ME = "Paolo Capelli", mia = o => !o.Responsabile || o.Responsabile === ME; let aperti = { p: 1, q: innerWidth > 760 };
+  const ME = "Paolo Capelli", mia = G.mia; let aperti = { p: 1, q: innerWidth > 760 };
   const det = (k, t, x) => { const d = h("details", { class: "card", open: !!aperti[k] }, h("summary", { class: "som" }, t), x); d.addEventListener("toggle", () => aperti[k] = d.open); return d; };
   const ferma = o => { const d = pd(o["Data prossima azione"]); return !d ? "nessun prossimo passo" : d < G.oggi() ? "prossimo passo scaduto il " + it(o["Data prossima azione"]) : ""; };
-  const riga = o => { const f = K.aperta(o) && mia(o) && ferma(o); return h("div", null, h("span", null, h("b", null, az(o["ID azienda"]).Azienda), h("br"), [o["Prodotto principale"], K.val(o) ? eur(K.val(o)) : "valore da stimare", !K.aperta(o) && o.Fase, !mia(o) && "segue " + o.Responsabile].filter(Boolean).join(" · "), h("br"), h("span", { class: "nota" }, f ? h("b", { style: "color:#8A1C1C" }, f) : o["Prossima azione"] ? it(o["Data prossima azione"]) + ": " + o["Prossima azione"] : "")), btn("Apri", "", () => apri(o))); };
+  const riga = o => { const f = K.aperta(o) && mia(o) && ferma(o); return h("div", null, h("span", null, h("b", null, az(o["ID azienda"]).Azienda), h("br"), [o["Prodotto principale"], K.val(o) ? eur(K.val(o)) : "valore da stimare", !K.aperta(o) && o.Fase, !mia(o) && "segue " + o.Responsabile].filter(Boolean).join(" · "), h("br"), h("span", { class: "nota" }, f ? h("b", { style: "color:#8A1C1C" }, f) : o["Prossima azione"] ? [it(o["Data prossima azione"]), o["Prossima azione"]].filter(Boolean).join(": ") : "")), btn("Apri", "", () => apri(o))); };
   function apri(o, a) {
     const n = { Fase: "Qualificata", Canale: "Diretto", "Quantità": 1, "ID azienda": a ? a["ID azienda"] : "", Segnalatore: a ? a.Segnalatore || "" : "", "Prodotto principale": "", Contatto: a ? (M.Contatti.find(c => c["ID azienda"] === a["ID azienda"] && c.Nome) || {}).Nome || "" : "", Email: a ? a.Email || "" : "", Telefono: a ? a.Telefono || "" : "" };
     F = { o: o || null, d: o ? { ...o } : n, agenda: null }; if (F.d["Valore (€)"] === 0) F.d["Valore (€)"] = ""; u.vai("pipeline");
   }
   function vista() {
     if (F) return modulo();
-    const O = M["Opportunità"].filter(o => o["ID opportunità"]), A = O.filter(K.aperta), C = O.filter(o => !K.aperta(o)), tot = A.reduce((t, o) => t + K.val(o), 0), pon = A.reduce((t, o) => t + K.pond(o), 0);
+    const O = M["Opportunità"].filter(o => o["ID opportunità"]), A = O.filter(o => K.aperta(o) && mia(o)), X = O.filter(o => K.aperta(o) && !mia(o)), C = O.filter(o => !K.aperta(o)), tot = A.reduce((t, o) => t + K.val(o), 0), pon = A.reduce((t, o) => t + K.pond(o), 0);
     const num2 = (n, t) => h("div", { class: "card", style: "gap:2px;padding:13px" }, h("b", { style: "font-size:20px" }, n), h("span", { class: "nota" }, t));
     const dt = C.length && h("details", { class: "card", open: chiuse }, h("summary", { class: "som" }, "Vinte e perse (" + C.length + ")"), h("div", null, C.map(riga).map(x => (x.style.cssText = "display:flex;justify-content:space-between;gap:12px;padding:10px 0", x)))); if (dt) dt.addEventListener("toggle", () => chiuse = dt.open);
     return [h("div", { class: "due" }, num2(eur(tot), A.length + (A.length === 1 ? " opportunità aperta" : " opportunità aperte")), num2(eur(pon), "pesato per fase")), btn("+ Nuova opportunità", "p", () => apri()),
-      ...K.FASI.slice(0, 6).reverse().filter(f => A.some(o => o.Fase === f)).map((f, i) => { const l = A.filter(o => o.Fase === f); return l.length ? col(i < 2 ? 1 : 2, h("section", { class: "sez" }, h("h2", null, f + " (" + l.length + ")"), h("div", { class: "lista" }, l.map(riga)))) : null; }), A.some(o => !o.Fase) ? h("div", { class: "lista" }, A.filter(o => !o.Fase).map(riga)) : null, dt ? col(2, dt) : null];
+      ...K.FASI.slice(0, 6).reverse().filter(f => A.some(o => o.Fase === f)).map((f, i) => { const l = A.filter(o => o.Fase === f); return l.length ? col(i < 2 ? 1 : 2, h("section", { class: "sez" }, h("h2", null, f + " (" + l.length + ")"), h("div", { class: "lista" }, l.map(riga)))) : null; }), A.some(o => !o.Fase) ? h("div", { class: "lista" }, A.filter(o => !o.Fase).map(riga)) : null, X.length ? col(2, h("section", { class: "sez" }, h("h2", null, "Seguite da altri (" + X.length + ")"), h("p", { class: "nota" }, "Non contano nei tuoi risultati."), h("div", { class: "lista" }, X.map(riga)))) : null, dt ? col(2, dt) : null];
   }
   function modulo() {
     const D = F.d, o = F.o, via = () => { F = null; u.disegna(); scrollTo(0, 0); };
