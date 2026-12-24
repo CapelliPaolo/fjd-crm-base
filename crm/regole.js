@@ -1,6 +1,6 @@
 // Ritmo di prospezione: tutte le regole stanno qui.
-import { pd, iso } from "./base.js?v=12241352";
-export const REGOLE = { nuoviAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 3 };
+import { pd, iso } from "./base.js?v=12241426";
+export const REGOLE = { nuoviAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 5 };
 export const TIPI = ["Telefonata", "Email", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
 export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
 // Classificazione: elenchi chiusi. Il ruolo aggiorna anche la Vista, che decide l'ordine delle chiamate.

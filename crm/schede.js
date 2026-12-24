@@ -1,7 +1,7 @@
 // Scheda incontro unica: vale per qualsiasi incontro, passato o da preparare.
 // I problemi non risolti di un'azienda si riportano da soli nella scheda successiva.
-import * as B from "./base.js?v=12241352";
-import * as G from "./regole.js?v=12241352";
+import * as B from "./base.js?v=12241426";
+import * as G from "./regole.js?v=12241426";
 const { M, iso, pd } = B;
 export const INCONTRI = ["Incontro", "Sopralluogo", "Visita dealer", "Visita utilizzatore", "Visita cliente", "Video call", "Call di qualifica", "Call / video", "Consegna", "Avviamento macchine", "Assistenza in campo", "Fiera / evento", "Riunione FJD", "Riunione interna FJD", "Formazione / onboarding", "Formazione dealer"];
 export const incontro = r => INCONTRI.includes(r.Tipo) && r.Registro !== "Demo";
@@ -33,7 +33,7 @@ export function tuttiProblemi() {
 }
 
 export function crea(U) {
-  const { h, btn, campo, sel, az, luogo, it, dico, lavora, disegna, vai, nuovaAtt, pulisci, foglio, nomi } = U; let F = null;
+  const { h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna, vai, nuovaAtt, pulisci, foglio, nomi } = U; let F = null;
   const PRE = "fjdcrm-scheda-", chiave = f => f.k0 || PRE + (f.id || f.rif || f.az), oggi = () => iso(new Date());
   const tieni = () => { F.sporco = true; try { localStorage.setItem(chiave(F), JSON.stringify(F)); } catch (e) { } }, butta = k => { try { localStorage.removeItem(k); } catch (e) { } };
   function bozze() { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE)) { const f = js(localStorage.getItem(k), null); if (f && f.az) o.push({ k, f }); } } } catch (e) { } return o; }
@@ -95,15 +95,15 @@ export function crea(U) {
       return h("div", { class: "dato" }, nome || h("b", null, d.k), cella(d, "v", { "aria-label": d.k || "Valore" }), h("label", { class: "sp mini" }, c, "Solo interno")); };
     const vecchia = F.vecchia && F.id ? h("p", { class: "nota" }, "Scheda creata con l'app precedente: domande, qualifica e obiezioni restano nel report interno.") : null;
     return [h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [F.id && !F.prova ? F.id : "Nuova scheda", F.stato === "Fatta" ? "completata" : F.stato === "Da fare" ? "preparata" : F.stato === "In corso" ? "bozza" : "", luogo(a)].filter(Boolean).join(" · "))), vecchia, campo("Tipo di incontro", tp), h("div", { class: "due" }, campo("Data", dt), campo("Ora", ing("ora", { type: "time" }))), campo("Chi c'era", ing("chi", { placeholder: "Nomi e ruoli" })), campo("Luogo", ing("luogo")), campo(futura() ? "Cosa vogliamo ottenere" : "Perché ci siamo incontrati", ing("scopo"))),
-      campo(futura() ? "Cosa sappiamo già" : "Fatti emersi", area("fatti", 6, "Detta, scrivi o incolla il riassunto di Plaud.")),
+      col(1, campo(futura() ? "Cosa sappiamo già" : "Fatti emersi", area("fatti", 6, "Detta, scrivi o incolla il riassunto di Plaud."))),
       h("section", { class: "card" }, h("h2", null, "Problemi ed esigenze"), h("p", { class: "nota" }, "Quelli non risolti tornano da soli nella prossima scheda di questa azienda."), F.prob.map(rigaProb), h("div", null, btn("+ Problema o esigenza", "", () => { F.prob.push({ t: "", i: "", s: "", st: "Aperto", chi: "Noi", entro: "" }); tieni(); disegna(); }))),
-      h("section", { class: "card" }, h("h2", null, "Dati rilevati"), h("p", { class: "nota" }, "Le voci vuote non compaiono nella scheda."), F.dati.map(rigaDato), h("div", null, btn("+ Altra voce", "", () => { F.dati.push({ k: "", v: "", i: false }); tieni(); disegna(); }))),
-      campo("Accordi e decisioni", area("dec", 3, "Cosa abbiamo deciso insieme")),
+      col(0, h("section", { class: "card" }, h("h2", null, "Dati rilevati"), h("p", { class: "nota" }, "Le voci vuote non compaiono nella scheda."), F.dati.map(rigaDato), h("div", null, btn("+ Altra voce", "", () => { F.dati.push({ k: "", v: "", i: false }); tieni(); disegna(); })))),
+      col(2, campo("Accordi e decisioni", area("dec", 3, "Cosa abbiamo deciso insieme"))),
       h("section", { class: "card" }, h("h2", null, "Azioni"), h("p", { class: "nota" }, "Quando completi la scheda, le azioni nostre con una data finiscono in agenda. Il testo compare anche nella versione per il cliente."), F.azioni.map(rigaAz), h("div", null, btn("+ Azione", "", () => { F.azioni.push({ chi: "Noi", cosa: "", entro: "" }); tieni(); disegna(); }))),
       campo("Considerazioni tue, in inglese (non vanno al cliente)", area("cons", 3, "Your view, next move, risks")),
-      btn("Vedi la scheda", "", () => report(F)),
+      h("div", { class: "fine" }, btn("Vedi la scheda", "", () => report(F)),
       futura() ? btn("Salva come preparata", "n g", e => lavora(e.target, async () => { await salva(false); disegna(); })) : btn("Completa la scheda", "n g", e => lavora(e.target, async () => { await salva(true); disegna(); report(F); })),
-      !futura() && F.stato !== "Fatta" && btn("Salva bozza", "", e => lavora(e.target, async () => { await salva(false); disegna(); })), btn("Torna all'azienda", "", () => U.azienda(F.az))];
+      !futura() && F.stato !== "Fatta" && btn("Salva bozza", "", e => lavora(e.target, async () => { await salva(false); disegna(); })), btn("Torna all'azienda", "", () => U.azienda(F.az)))];
   }
 
   function report(f0) {

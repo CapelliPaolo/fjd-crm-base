@@ -1,9 +1,9 @@
 // Chiusura della settimana: report FJD, obiettivi, temi, report mensile.
-import * as B from "./base.js?v=12241352";
-import * as K from "./calcoli.js?v=12241352";
+import * as B from "./base.js?v=12241426";
+import * as K from "./calcoli.js?v=12241426";
 const { M, iso, pd } = B, MOD = "https://oa.feishu.cn/report/record/detail?ruleId=7619290441646591183&routeFrom=/record/list", piu = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export function crea(u) {
-  const { h, btn, campo, sel, it, dico, lavora, disegna, copia } = u; let W = null, me = null, T = { area: "Supporto FJD", prio: "Media", t: "", d: "" }, ap = {};
+  const { h, btn, col, campo, sel, it, dico, lavora, disegna, copia } = u; let W = null, me = null, T = { area: "Supporto FJD", prio: "Media", t: "", d: "" }, ap = {};
   // Settimana da chiudere: la precedente se manca ancora il report, altrimenti quella in corso
   const parte = () => { const r = M.Parametri.find(x => /^Inizio collaborazione/i.test(x.Parametro || "")); return r ? pd(r.Valore) : null; };
   function daInviare() { const l = K.lunedi(new Date()), p = piu(l, -7), s = parte(), out = []; if (!K.inviatoW(p) && (!s || piu(p, 6) >= s)) out.push(p); if (!K.inviatoW(l) && new Date().getDay() % 7 !== 0 && new Date().getDay() >= 4) out.push(l); return out.map(a => ({ a, entro: piu(a, 4), tardi: new Date() > piu(a, 5) })); }
@@ -17,9 +17,9 @@ export function crea(u) {
     const cp = h("input", { type: "number", min: 0, value: W.c, placeholder: "0" }); cp.addEventListener("change", () => { nuova(a, cp.value); disegna(); });
     const righe = K.CAMPIW.map(([k, cn, t]) => { const e = h("textarea", { rows: Math.min(10, W.v[k].split("\n").length + 2), value: W.v[k] }); e.addEventListener("input", () => W.v[k] = e.value); return h("div", { class: "sez" }, h("div", { class: "riga c" }, h("span", null, h("b", null, t), h("br"), h("span", { class: "nota" }, cn)), btn("Copia", "", ev => copia(e.value, ev.target))), e); });
     return [h("section", { class: "card giallo" }, h("h2", null, "Report settimanale FJD"), h("div", null, "Settimana " + a.toLocaleDateString("it-IT") + " – " + piu(a, 6).toLocaleDateString("it-IT") + ". " + (inv ? "Inviato il " + it(inv["Data invio"]) + "." : "Da inviare entro venerdì " + en.toLocaleDateString("it-IT") + ".")), h("div", { class: "due" }, campo("Settimana", g), campo("Email da campagne", cp)), h("p", { class: "nota" }, "Traduci in inglese i testi in italiano prima dell'invio." + (K.cambio() ? "" : " Manca il cambio EUR→USD in Parametri."))),
-    h("section", { class: "card" }, righe, h("div", { class: "due" }, btn("Copia tutto", "", e => copia(K.CAMPIW.map(c => c[1] + "\n" + W.v[c[0]]).join("\n\n"), e.target)), btn("Ricalcola", "", () => { nuova(a, W.c); disegna(); })), h("a", { class: "b", href: MOD, target: "_blank", rel: "noopener" }, "Apri il modulo in Lark"),
+    col(1, h("section", { class: "card" }, righe.slice(0, 2))), col(2, h("section", { class: "card" }, righe.slice(2))), h("div", { class: "fine" }, h("div", { class: "due" }, btn("Copia tutto", "", e => copia(K.CAMPIW.map(c => c[1] + "\n" + W.v[c[0]]).join("\n\n"), e.target)), btn("Ricalcola", "", () => { nuova(a, W.c); disegna(); })), h("a", { class: "b", href: MOD, target: "_blank", rel: "noopener" }, "Apri il modulo in Lark"),
       btn(inv ? "Aggiorna la copia salvata" : "Segna come inviato", "n", e => lavora(e.target, async () => { await B.fresh("Report inviati"); const x = K.inviatoW(a), o = { "Data invio": x ? x["Data invio"] : it(iso(new Date())), "Settimana dal": it(iso(a)), "Settimana al": it(iso(piu(a, 6))), "Cambio EUR→USD": String(K.cambio() || "").replace(".", ","), "Email campagne": String(Number(W.c) || 0) }; K.CAMPIW.forEach(c => o[c[3]] = W.v[c[0]]); if (x) await B.set("Report inviati", x, o); else await B.add("Report inviati", o); W = null; dico("Report settimanale segnato come inviato" + (B.live ? "" : " (prova)")); disegna(); }))),
-    det("temi", "Temi per FJD (" + M["Temi Kea"].filter(r => r.Tema && r.Stato !== "Chiuso").length + " aperti)", vTemi), m >= 1 && m <= 6 ? det("ob", "Obiettivi del mese " + m, () => vOb(m)) : null, m >= 1 ? det("me", "Report mensile", vMese) : null];
+    col(0, det("temi", "Temi per FJD (" + M["Temi Kea"].filter(r => r.Tema && r.Stato !== "Chiuso").length + " aperti)", vTemi)), m >= 1 && m <= 6 ? det("ob", "Obiettivi del mese " + m, () => vOb(m)) : null, m >= 1 ? det("me", "Report mensile", vMese) : null];
   }
   function vTemi() {
     const l = M["Temi Kea"].filter(r => r.Tema && r.Stato !== "Chiuso"), ar = sel(["Supporto FJD", "Criticità", "Marketing", "Dealer", "Altro"], T.area), pr = sel(["Alta", "Media", "Bassa"], T.prio), t = h("input", { value: T.t }), d = h("textarea", { rows: 3, value: T.d });

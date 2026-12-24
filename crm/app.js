@@ -1,12 +1,13 @@
-import * as B from "./base.js?v=12241352";
-import * as G from "./regole.js?v=12241352";
-import * as P from "./report.js?v=12241352";
-import * as Sc from "./schede.js?v=12241352";
-import * as K from "./calcoli.js?v=12241352";
-import * as Ve from "./vendite.js?v=12241352";
-import * as Se from "./settimana.js?v=12241352";
+import * as B from "./base.js?v=12241426";
+import * as G from "./regole.js?v=12241426";
+import * as P from "./report.js?v=12241426";
+import * as Sc from "./schede.js?v=12241426";
+import * as K from "./calcoli.js?v=12241426";
+import * as Ve from "./vendite.js?v=12241426";
+import * as Se from "./settimana.js?v=12241426";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
+const col = (n, e) => { if (e) e.dataset.c = n; return e; };
 const btn = (t, c, f, p) => h("button", { type: "button", class: "b " + c, on: { click: f }, ...p }, t);
 const campo = (t, e) => h("label", null, t, e);
 const sel = (l, v) => { const s = h("select", null, l.map(x => h("option", { value: x }, x || "—"))); s.value = v ?? l[0]; return s; };
@@ -23,10 +24,10 @@ let V = "oggi", ctx = null, scheda = null, chiude = "g";
 function vai(v, c) { V = v; ctx = c || null; if (v !== "aziende") scheda = null; disegna(); scrollTo(0, 0); }
 function testata(p) {
   $("titolo").textContent = { oggi: "Oggi", registra: "Registra", aziende: "Aziende", chiusura: chiude === "s" ? "Chiudi la settimana" : "Chiudi la giornata", pipeline: "Pipeline", nuova: "Nuova azienda", scheda: "Scheda incontro" }[V];
-  $("data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  $("data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
   document.querySelectorAll("#schede button").forEach(b => b.dataset.v === (V === "scheda" || V === "nuova" ? "aziende" : V) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const n = G.REGOLE.nuoviAlGiorno, rt = p.richFatti + p.richiami.length, bar = (t, a, b) => h("div", null, h("div", { class: "riga" }, h("span", null, t), h("b", null, a + " di " + b)), h("div", { class: "prog" }, h("i", { style: "width:" + (b ? Math.min(100, a / b * 100) : 100) + "%" })));
-  $("ritmo").replaceChildren(bar("Contatti nuovi", p.nuoviOggi, n), bar("Richiami", p.richFatti, rt));
+  $("ritmo").replaceChildren(bar("Nuovi", p.nuoviOggi, n), bar("Richiami", p.richFatti, rt));
   const x = $("barra"); x.hidden = false; x.className = B.live ? "attiva" : ""; x.textContent = B.live ? "Attiva: salva in Interazioni" : "MODALITÀ PROVA: nulla viene salvato nella Base" + (B.simulate ? " · modifiche solo qui: " + B.simulate : "");
 }
 function recapiti(a) {
@@ -61,14 +62,14 @@ function vOggi(p) {
       x.r && Sc.incontro(x.r) ? btn(Sc.perRif(x.r.ID) ? "Apri la scheda preparata" : "Prepara la scheda incontro", "", () => SCH.apri(a, x.r)) : null,
       h("div", { class: "due" }, btn(x.r && x.r.Tipo === "Email" ? "Ho telefonato" : "Ho mandato un'email", "", () => vai("registra", { ...x, tipo: x.r && x.r.Tipo === "Email" ? "Telefonata" : "Email" })), btn("Sposta a domani", "", e => lavora(e.target, async () => { const d = iso(G.piuLav(G.oggi(), 1)); if (x.r) await B.set("Interazioni", x.r, { Data: d }); else salta(a["ID azienda"]); dico(a.Azienda + ": spostata al " + it(d)); disegna(); })))));
   } else out.push(h("section", { class: "card" }, h("h3", null, "Lista di oggi completata"), h("p", { class: "nota" }, p.nuovi.length ? "Restano " + p.nuovi.length + " aziende da contattare nei prossimi giorni." : "Tutte le aziende A e B in elenco hanno un contatto."), h("div", { class: "azioni" }, p.nuovi.length ? btn("Altri 3 contatti", "", () => { extra = p.nuoviOggi - G.REGOLE.nuoviAlGiorno + 3; disegna(); }) : null, btn("Chiudi la giornata", "n", () => vai("chiusura")))));
-  if (q.length > 1) out.push(h("section", { class: "sez" }, h("h2", null, "Poi"), h("div", { class: "lista" }, q.slice(1).map(y => h("div", null, h("span", null, h("b", null, y.a.Azienda), h("br"), y.t), btn("Apri", "", () => vai("registra", y)))))));
+  if (q.length > 1) out.push(col(1, h("section", { class: "sez" }, h("h2", null, "Poi"), h("div", { class: "lista" }, q.slice(1).map(y => h("div", null, h("span", null, h("b", null, y.a.Azienda), h("br"), y.t), btn("Apri", "", () => vai("registra", y))))))));
+  const g = P.giornoReport(); out.push(col(2, h("div", { class: "lista" }, h("div", null, h("span", null, h("b", null, "Daily report"), h("br"), P.inviato(g) ? "Inviato" : "Entro le 06:30 di domani"), btn("Apri", "", () => { chiude = "g"; vai("chiusura"); })), SE.daInviare().map(x => h("div", null, h("span", null, h("b", null, "Report settimanale"), h("br"), (x.tardi ? "In ritardo, era per il " : "Entro il ") + it(iso(x.entro))), btn("Apri", "", () => { chiude = "s"; SE.azzera(); vai("chiusura"); }))))));
   const tp = Sc.tuttiProblemi(); if (tp.length) out.push(h("section", { class: "sez" }, h("h2", null, "Problemi da risolvere (" + tp.length + ")"), h("div", { class: "lista" }, tp.slice(0, 5).map(q => rigaProblema(q, true)))));
   if (p.demo.length) out.push(h("section", { class: "sez" }, h("h2", null, "Demo di oggi"), h("div", { class: "lista" }, p.demo.map(r => h("div", null, h("span", null, h("b", null, nome(r)), h("br"), [r["Ora inizio"], r.Prodotto].filter(Boolean).join(" · "))))), h("p", { class: "nota" }, "Le demo avranno un'app a parte.")));
-  if (p.orfani.length) out.push(h("section", { class: "card giallo" }, h("div", null, h("b", null, p.orfani.length + " aziende contattate senza un prossimo passo."), " Decidi: richiamare o mettere in pausa."), h("div", { class: "lista" }, p.orfani.slice(0, G.REGOLE.orfaniAlGiorno).map(a => { const u = p.ultimo[a["ID azienda"]];
-    return h("div", { style: "display:grid" }, h("span", null, h("b", null, a.Azienda), h("br"), h("span", { class: "nota" }, it(u.Data) + " · " + u.Tipo + (u.Risultato ? ": " + String(u.Risultato).slice(0, 110) : ""))), h("div", { class: "azioni" },
+  if (p.orfani.length) out.push(h("section", { class: "card giallo" }, h("div", null, h("b", null, p.orfani.length + " aziende senza un prossimo passo."), " Richiami o metti in pausa?"), h("div", { class: "lista" }, p.orfani.slice(0, G.REGOLE.orfaniAlGiorno).map(a => { const u = p.ultimo[a["ID azienda"]];
+    return h("div", { class: "pila" }, h("span", null, h("b", null, a.Azienda), h("br"), h("span", { class: "nota" }, it(u.Data) + " · " + u.Tipo + (u.Risultato ? ": " + String(u.Risultato).slice(0, 110) : ""))), h("div", { class: "azioni" },
       btn("Richiama", "", e => lavora(e.target, async () => { const d = iso(G.piuLav(G.oggi(), 1)); await nuovaAtt({ az: a, tipo: "Telefonata", data: d, stato: "Da fare", obiettivo: "Riprendere il contatto" }); dico(a.Azienda + ": richiamo il " + it(d)); disegna(); })),
       btn("Pausa", "", e => lavora(e.target, async () => { await B.set("Aziende", a, { Stato: "In pausa" }); dico(a.Azienda + ": in pausa"); disegna(); })), btn("Apri", "", () => { scheda = a["ID azienda"]; V = "aziende"; disegna(); scrollTo(0, 0); }))); }))));
-  const g = P.giornoReport(); out.push(h("div", { class: "lista" }, h("div", null, h("span", null, h("b", null, "Daily report"), h("br"), P.inviato(g) ? "Inviato" : "Da inviare entro le 06:30 di domani"), btn("Apri", "", () => { chiude = "g"; vai("chiusura"); })), SE.daInviare().map(x => h("div", null, h("span", null, h("b", null, "Report settimanale"), h("br"), "Settimana del " + it(iso(x.a)) + (x.tardi ? ": in ritardo, era per il " : ": entro il ") + it(iso(x.entro))), btn("Apri", "", () => { chiude = "s"; SE.azzera(); vai("chiusura"); })))));
   return out;
 }
 
@@ -100,12 +101,12 @@ function vRegistra(p) {
   const dm = h("input", { type: "checkbox", checked: D.demo }); dm.addEventListener("change", () => { D.demo = dm.checked; disegna(); });
   const pz = h("input", { type: "checkbox", checked: !!D.pausa }); pz.addEventListener("change", () => D.pausa = pz.checked);
   return [h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [luogo(a), vuoti ? vuoti + " tentativi senza risposta" : ""].filter(Boolean).join(" · "))), righeRec(a), h("div", { class: "due" }, campo("Attività", tipo), campo("Data", inp("data", { type: "date" })), campo("Con chi", inp("contatto")), campo("Durata (h)", inp("durata", { type: "number", min: 0, step: .25, value: D.durata || "" })))),
-  h("section", { class: "sez" }, h("h2", null, "Com'è andata?"), h("div", { class: "due" }, E.map(e => btn(NE[e] || e, "g", () => scegli(e), { "aria-pressed": String(D.esito === e) })))),
+  col(1, h("section", { class: "sez" }, h("h2", null, "Com'è andata?"), h("div", { class: "due" }, E.map(e => btn(NE[e] || e, "g", () => scegli(e), { "aria-pressed": String(D.esito === e) }))))),
   campo("Fatti emersi", nt), campo("Considerazioni tue, in inglese (non vanno al cliente)", nc),
-  bloccoClasse(a, D),
+  col(2, bloccoClasse(a, D)),
   D.esito && h("section", { class: "card" }, h("h2", null, "Prossimo passo"), h("p", { class: "nota" }, D.perche), D.passi.map(passo), h("label", { class: "sp" }, pz, "Metti l'azienda in pausa"), h("div", null, btn("+ Altro passo", "", () => { D.passi.push({ tipo: "Telefonata", data: iso(G.piuLav(G.oggi(), G.REGOLE.richiamoGg)), ora: "", testo: "" }); disegna(); }))),
   h("section", { class: "card" }, h("label", { class: "sp" }, dm, h("span", null, h("b", null, "Ha chiesto una demo."), " Crea una richiesta aperta.")), D.demo && h("div", { class: "due" }, G.PRODOTTI.map(x => { const c = h("input", { type: "checkbox", checked: D.prod.includes(x) }); c.addEventListener("change", () => D.prod = c.checked ? D.prod.concat(x) : D.prod.filter(y => y !== x)); return h("label", { class: "sp" }, c, x.replace(" (RM21 Pro)", "")); }))),
-  btn(ctx.r || p.nuovi.some(n => n.a === a) ? "Salva e vai alla prossima" : "Salva", "n g", e => lavora(e.target, () => salva(a, D, vuoti))), Sc.INCONTRI.includes(D.tipo) && btn("Salva e compila la scheda incontro", "p", e => lavora(e.target, async () => { await salva(a, D, vuoti); const r = M.Interazioni.find(x => x.ID === D.fatto); if (r) SCH.apri(a, r); })), btn("Annulla", "", () => vai("oggi"))];
+  h("div", { class: "fine" }, btn(ctx.r || p.nuovi.some(n => n.a === a) ? "Salva e vai alla prossima" : "Salva", "n g", e => lavora(e.target, () => salva(a, D, vuoti))), Sc.INCONTRI.includes(D.tipo) && btn("Salva e compila la scheda incontro", "p", e => lavora(e.target, async () => { await salva(a, D, vuoti); const r = M.Interazioni.find(x => x.ID === D.fatto); if (r) SCH.apri(a, r); })), btn("Annulla", "", () => vai("oggi")))];
 }
 async function salva(a, D, vuoti) {
   if (!D.esito) throw Error("scegli com'è andata"); if (!pd(D.data)) throw Error("manca la data"); if (pd(D.data) > G.oggi()) throw Error("la data è nel futuro: usa il prossimo passo"); if (D.passi.some(s => !pd(s.data))) throw Error("manca la data del prossimo passo"); if (D.demo && !D.prod.length) throw Error("indica almeno un prodotto per la demo");
@@ -159,9 +160,9 @@ function apriReport(r) {
     "Rileggi prima di inviarlo: nelle attività registrate con l'app precedente i fatti possono contenere anche tue valutazioni. Puoi correggere il testo qui.");
 }
 const copia = async (t, b) => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = h("textarea", { value: t }); document.body.append(x); x.select(); document.execCommand("copy"); x.remove(); } const o = b.textContent; b.textContent = "Copiato"; setTimeout(() => b.textContent = o, 1500); };
-const VE = Ve.crea({ h, btn, campo, sel, az, luogo, it, dico, lavora, cercaAz, vai, nuovaAtt, disegna: () => disegna(), apriAz: id => apriAz(id) });
-const SE = Se.crea({ h, btn, campo, sel, it, dico, lavora, copia, disegna: () => disegna() });
-const SCH = Sc.crea({ h, btn, campo, sel, az, luogo, it, dico, lavora, disegna: () => disegna(), vai, nuovaAtt, pulisci, foglio, nomi: a => recapiti(a).nomi, azienda: id => apriAz(id) });
+const VE = Ve.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, cercaAz, vai, nuovaAtt, disegna: () => disegna(), apriAz: id => apriAz(id) });
+const SE = Se.crea({ h, btn, col, campo, sel, it, dico, lavora, copia, disegna: () => disegna() });
+const SCH = Sc.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna: () => disegna(), vai, nuovaAtt, pulisci, foglio, nomi: a => recapiti(a).nomi, azienda: id => apriAz(id) });
 function apriAz(id) { scheda = id; ctx = null; V = "aziende"; disegna(); scrollTo(0, 0); }
 const chi = p => p.chi === "Noi" ? "noi" : (p.chi || "").toLowerCase();
 const rigaProblema = (p, n) => h("div", null, h("span", null, n && [h("b", null, az(p.az).Azienda), h("br")], p.t, h("br"), h("span", { class: "nota" }, [p.st, chi(p) && "se ne occupa: " + chi(p), p.entro && "entro il " + it(p.entro) + (pd(p.entro) < G.oggi() ? " (scaduto)" : "")].filter(Boolean).join(" · "))), n && btn("Apri", "", () => apriAz(p.az)));
@@ -177,11 +178,11 @@ function vAziende() {
     await B.set("Aziende", a, c.ch); const u = fa[0], riga = "Classificazione: " + c.testo + ". Motivo: " + K.motivo.trim() + " (" + it(iso(new Date())) + ")";
     if (u) await B.set("Interazioni", u, { Note: [u.Note, riga].filter(Boolean).join("\n") }); else await B.set("Aziende", a, { "Motivo priorità": [a["Motivo priorità"], riga].filter(Boolean).join("\n") }); kl = null; dico("Classificazione aggiornata"); disegna(); }));
   return [btn("← Cerca un'altra azienda", "", () => { scheda = null; disegna(); }), h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [id, a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a)].filter(Boolean).join(" · "))), righeRec(a), bloccoClasse(a, K, sc), btn("Registra un'attività", "p", () => vai("registra", { a })), btn("Nuova scheda incontro", "", () => SCH.apri(a)), dt),
-  pb.length ? h("section", { class: "sez" }, h("h2", null, "Problemi aperti"), h("div", { class: "lista giallo" }, pb.map(q => rigaProblema(q)))) : null,
+  col(1, h("i", { hidden: true })), pb.length ? h("section", { class: "sez" }, h("h2", null, "Problemi aperti"), h("div", { class: "lista giallo" }, pb.map(q => rigaProblema(q)))) : null,
   si.length ? h("section", { class: "sez" }, h("h2", null, "Schede incontro"), h("div", { class: "lista" }, si.map(r => h("div", null, h("span", null, h("b", null, it(r.Data) + " · " + r.Tipo), h("br"), h("span", { class: "nota" }, r.ID + " · " + ({ "Fatta": "completata", "Da fare": "preparata" }[r.Stato] || "bozza"))), h("div", { class: "azioni" }, btn("Apri", "", () => SCH.apri(a, null, r)), btn("Scheda", "", () => SCH.report(r))))))) : null,
   h("section", { class: "sez" }, h("h2", null, "Opportunità"), op.length ? h("div", { class: "lista" }, op.map(VE.riga)) : null, btn("+ Nuova opportunità", "", () => VE.apri(null, a))),
   ap.length ? h("section", { class: "sez" }, h("h2", null, "Da fare"), h("div", { class: "lista" }, ap.map(r => h("div", null, h("span", null, h("b", null, it(r.Data) + (r["Ora inizio"] ? " " + r["Ora inizio"] : "") + " · " + r.Tipo), h("br"), pulisci(r.Obiettivo)), r.Registro === "Demo" ? null : h("div", { class: "azioni" }, btn("Registra", "", () => vai("registra", { a, r })), Sc.incontro(r) && btn(Sc.perRif(r.ID) ? "Scheda" : "Prepara scheda", "", () => SCH.apri(a, r))))))) : null,
-  h("section", { class: "sez" }, h("h2", null, "Storico"), fa.length ? h("div", { class: "card", style: "gap:0" }, fa.map(r => h("div", { class: "tempo" }, h("b", null, it(r.Data) + " · " + r.Tipo + (r.Esito ? " · " + r.Esito : "")), [r.Contatto, r.Risultato, r.Note].filter(Boolean).join("\n"), h("div", { class: "azioni" }, btn("Report", "", () => apriReport(r)), Sc.incontro(r) && !Sc.perRif(r.ID) && btn("Crea scheda incontro", "", () => SCH.apri(a, r)))))) : h("p", { class: "nota" }, "Nessuna attività registrata."))];
+  col(2, h("section", { class: "sez" }, h("h2", null, "Storico"), fa.length ? h("div", { class: "card", style: "gap:0" }, fa.map(r => h("div", { class: "tempo" }, h("b", null, it(r.Data) + " · " + r.Tipo + (r.Esito ? " · " + r.Esito : "")), [r.Contatto, r.Risultato, r.Note].filter(Boolean).join("\n"), h("div", { class: "azioni" }, btn("Report", "", () => apriReport(r)), Sc.incontro(r) && !Sc.perRif(r.ID) && btn("Crea scheda incontro", "", () => SCH.apri(a, r)))))) : h("p", { class: "nota" }, "Nessuna attività registrata.")))];
 }
 
 // ---------- Chiusura ----------
@@ -196,22 +197,25 @@ function vGiornata(p) {
   if (!R) { const g = P.giornoReport(); R = { g, cash: "", ...P.daily(g, 0) }; }
   const T = {}, ck = [!R.tgt && "target del mese mancante in Parametri", !R.v.res && "nessuna attività nel giorno", "traduci in inglese i testi in italiano", "Updated Business Judgment: scrivi tu il giudizio"].filter(Boolean);
   const gi = h("input", { type: "date", value: iso(R.g) }); gi.addEventListener("change", () => { if (pd(gi.value)) { R = { g: pd(gi.value), ...P.daily(pd(gi.value), 0) }; disegna(); } });
-  const campi = P.CAMPI.map(([k, t, l]) => { const e = T[k] = l ? h("textarea", { rows: Math.min(9, String(R.v[k]).split("\n").length + 2), value: R.v[k] }) : h("input", { value: R.v[k] }); e.addEventListener("input", () => R.v[k] = e.value); return h("div", { class: "sez" }, h("div", { class: "riga c" }, h("b", null, t), btn("Copia", "", ev => copia(e.value, ev.target))), e); });
+  const campi = P.CAMPI.map(([k, t, l]) => { const e = T[k] = l ? h("textarea", { rows: Math.min(9, String(R.v[k]).split("\n").length + 2), value: R.v[k] }) : h("input", { value: R.v[k] }); e.addEventListener("input", () => R.v[k] = e.value); const cp = btn("Copia", "", ev => copia(e.value, ev.target)); e.setAttribute("aria-label", t); return l ? h("div", { class: "sez" }, h("div", { class: "riga c" }, h("b", null, t), cp), e) : h("div", { class: "breve" }, h("b", null, t.replace(" (USD)", " $")), e, cp); });
   const inv = P.inviato(R.g);
   return [h("div", { style: "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px" }, num(p.nuoviOggi + " di " + G.REGOLE.nuoviAlGiorno, "contatti nuovi"), num(p.richFatti + " di " + (p.richFatti + p.richiami.length), "richiami"), num(String(imp), "impegni ottenuti")),
   p.richiami.length ? h("section", { class: "sez" }, h("h2", null, "Rimasti da fare"), h("div", { class: "lista" }, p.richiami.map(r => h("div", null, h("span", null, h("b", null, nome(r)), h("br"), r.Tipo + (pulisci(r.Obiettivo) ? ": " + pulisci(r.Obiettivo).slice(0, 80) : "")), btn("A domani", "", e => lavora(e.target, async () => { await B.set("Interazioni", r, { Data: iso(dom) }); disegna(); })))))) : null,
   h("section", { class: "card" }, h("h2", null, "Prossimo giorno di lavoro"), h("div", null, dom.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + ": " + rd + (rd === 1 ? " cosa" : " cose") + " in agenda e " + G.REGOLE.nuoviAlGiorno + " contatti nuovi.")),
   h("section", { class: "card giallo" }, h("h2", null, "Daily report FJD"), h("div", null, inv ? "Già segnato come inviato." : "Da inviare in Lark entro le 06:30 del giorno dopo."), campo("Giorno del report", gi), h("p", { class: "nota" }, "Da controllare: " + ck.join(" · ") + ".")),
-  h("section", { class: "card" }, campi, h("div", { class: "due" }, btn("Copia tutto", "", e => copia(P.CAMPI.map(c => c[1] + "\n" + R.v[c[0]]).join("\n\n"), e.target)), btn("Ricalcola", "", () => { R = null; disegna(); })),
+  col(1, h("section", { class: "card" }, campi.slice(0, 9))), col(2, h("section", { class: "card" }, campi.slice(9))), h("div", { class: "fine" }, h("div", { class: "due" }, btn("Copia tutto", "", e => copia(P.CAMPI.map(c => c[1] + "\n" + R.v[c[0]]).join("\n\n"), e.target)), btn("Ricalcola", "", () => { R = null; disegna(); })),
     btn("Segna come inviato", "n", e => lavora(e.target, async () => { const n = P.CAMPI.map(c => c[1]), o = { "Data invio": it(iso(new Date())), "Giorno del report": it(iso(R.g)), "Cambio EUR→USD": String(R.rate || "").replace(".", ",") }; n.forEach((c, i) => o[c] = R.v[P.CAMPI[i][0]]); if (inv) await B.set("Daily inviati", inv, o); else await B.add("Daily inviati", o); dico("Daily segnato come inviato"); disegna(); })))];
 }
 
 const cru = async () => { if (await K.cruscotto() < 0) { clearTimeout(tC); tC = setTimeout(cru, 6e4); } };
 let tC, letto = Date.now();
+// Su PC la videata è divisa in colonne che scorrono da sole; nel pannello stretto le colonne si accodano.
+function impagina(l) { const m = $("vista"), c = [], top = {}; m.querySelectorAll(".col").forEach((x, i) => top[i] = x.scrollTop); let n = 0; const vf = V + (scheda || "") + chiude; for (const e of l) { if (e.dataset && e.dataset.c != null) n = +e.dataset.c; (c[n] = c[n] || h("div", { class: "col" })).append(e); }
+  const k = c.filter(Boolean); m.className = "n" + k.length; m.replaceChildren(...k); if (impagina.vf === vf) k.forEach((x, i) => x.scrollTop = top[i] || 0); impagina.vf = vf; }
 // Pagina lasciata aperta: rilegge i dati solo quando non c'è un modulo in compilazione.
 async function aggiorna() { if (V !== "oggi" || document.hidden || !B.live) return; letto = Date.now(); try { for (const t of ["Interazioni", "Opportunità", "Daily inviati", "Report inviati"]) await B.fresh(t); if (V === "oggi") disegna(); } catch (e) { console.warn(e); } }
 function creaPagina() { document.querySelector("header").hidden = true; $("barra").hidden = true; $("vista").replaceChildren(h("section", { class: "card" }, h("h3", null, "CRM quotidiano"), h("div", null, "Collegato alla Base. Aggiungilo alla pagina per usarlo dalla barra a sinistra."), btn("Aggiungi alla pagina", "p", e => lavora(e.target, async () => { await B.aggiungiPagina(); })))); }
-function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; $("vista").replaceChildren(...f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
+function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; impagina(f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
 document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); scheda = null; vai(b.dataset.v); }));
 try { await B.load(); if (B.daAggiungere()) creaPagina(); else { disegna(); setInterval(aggiorna, 18e5); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - letto > 3e5) aggiorna(); }); } window.__crm = { B, G, P, M, K }; }
 catch (e) { console.error(e); $("vista").replaceChildren(h("p", null, "Non riesco a leggere la Base: " + (e && e.message || e))); }

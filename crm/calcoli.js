@@ -1,6 +1,6 @@
 // Calcoli: campi automatici delle opportunità, obiettivi della proposta FJD, report settimanale e mensile, cruscotto.
-import { M, pd, iso, num, live, leggi, set, add } from "./base.js?v=12241352";
-import { TI, ES, PROB } from "./report.js?v=12241352";
+import { M, pd, iso, num, live, leggi, set, add } from "./base.js?v=12241426";
+import { TI, ES, PROB } from "./report.js?v=12241426";
 export const FASI = ["Lead", "Qualificata", "Sopralluogo", "Demo", "Offerta", "Negoziazione", "Vinta", "Persa"];
 const FA = { Lead: "Lead", Qualificata: "Qualified", Sopralluogo: "Site survey", Demo: "Demo", Offerta: "Quote", Negoziazione: "Negotiation" };
 const it = d => d.toLocaleDateString("it-IT"), en = d => d.toLocaleDateString("en-GB"), GG = 864e5, t1 = s => String(s || "").replace(/\s+/g, " ").trim();
