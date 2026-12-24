@@ -1,12 +1,12 @@
 // Daily report FJD: i 13 campi del modulo Lark, con le stesse regole dell'app attuale. Importi in $.
-import { M, pd, iso, num } from "./base.js?v=8101325";
-import { piuLav } from "./regole.js?v=8101325";
+import { M, pd, iso, num } from "./base.js?v=12241352";
+import { piuLav } from "./regole.js?v=12241352";
 export const CAMPI = [["tgt", "Monthly Order Target (USD)"], ["ach", "Achieved to Date (USD)"], ["fc", "Month-End Forecast (USD)"], ["st", "Monthly Status"], ["no", "Today's New Orders (USD)"], ["cash", "Today's Cash Collected (USD)"], ["pipe", "Today's New Qualified Pipeline (USD)"], ["res", "Today's Most Important Result", 1], ["opp", "Key Opportunity Changes", 1], ["risk", "Biggest Risk | Bad News", 1], ["sup", "Support | Decision Needed", 1], ["jud", "Updated Business Judgment", 1], ["tmr", "Tomorrow's 3 Measurable Results", 1]];
-const TI = { "Telefonata": "Call", "Email": "Email", "Video call": "Video call", "Incontro": "Meeting", "Call di qualifica": "Qualification call", "Visita dealer": "Dealer visit", "Visita utilizzatore": "Customer visit", "Visita cliente": "Customer visit", "Sopralluogo": "Site survey", "Demo / prova": "Demo / trial", "Demo": "Demo", "Offerta": "Quote", "Negoziazione": "Negotiation", "Onboarding dealer": "Dealer onboarding", "Consegna": "Delivery", "Avviamento macchine": "Machine start-up", "Fiera / evento": "Trade show", "Formazione / onboarding": "Training", "Riunione interna FJD": "FJD meeting", "Riunione FJD": "FJD meeting", "Call / video": "Call / video", "Altro": "Other" };
-const ES = { "Impegno ottenuto": "commitment obtained", "Impegno parziale": "partial commitment", "Nessun impegno": "no commitment" };
+export const TI = { "Telefonata": "Call", "Email": "Email", "Video call": "Video call", "Incontro": "Meeting", "Call di qualifica": "Qualification call", "Visita dealer": "Dealer visit", "Visita utilizzatore": "Customer visit", "Visita cliente": "Customer visit", "Sopralluogo": "Site survey", "Demo / prova": "Demo / trial", "Demo": "Demo", "Offerta": "Quote", "Negoziazione": "Negotiation", "Onboarding dealer": "Dealer onboarding", "Consegna": "Delivery", "Avviamento macchine": "Machine start-up", "Fiera / evento": "Trade show", "Formazione / onboarding": "Training", "Riunione interna FJD": "FJD meeting", "Riunione FJD": "FJD meeting", "Call / video": "Call / video", "Altro": "Other" };
+export const ES = { "Impegno ottenuto": "commitment obtained", "Impegno parziale": "partial commitment", "Nessun impegno": "no commitment" };
 const FA = { "Qualificata": "Qualified", "Sopralluogo": "Site survey", "Offerta": "Quote", "Negoziazione": "Negotiation" };
 const RK = { "Negoziazione": 6, "Offerta": 5, "Demo / prova": 4, "Sopralluogo": 3, "Visita utilizzatore": 3, "Visita dealer": 3, "Onboarding dealer": 3, "Call di qualifica": 2, "Fiera / evento": 2 }, RE = { "Impegno ottenuto": 3, "Impegno parziale": 2, "Nessun impegno": 1 };
-const PROB = { Lead: .05, Qualificata: .15, Sopralluogo: .25, Demo: .35, Offerta: .5, Negoziazione: .75 };
+export const PROB = { Lead: .05, Qualificata: .15, Sopralluogo: .25, Demo: .35, Offerta: .5, Negoziazione: .75 };
 // Note dell'attività: «Considerations: …» fino alla riga di classificazione
 export const consid = r => { const m = String(r.Note || "").match(/Considerations: ([\s\S]*?)(?=\nClassificazione: |$)/); return m ? m[1].trim() : ""; };
 const t1 = s => String(s || "").replace(/\s+/g, " ").trim();
@@ -14,9 +14,12 @@ const par = re => { const r = M.Parametri.find(x => re.test(x.Parametro || ""));
 const same = (s, d) => { const x = pd(s); return !!x && iso(x) === iso(d); };
 export const inviato = d => M["Daily inviati"].find(r => same(r["Giorno del report"], d));
 export function giornoReport() { const n = new Date(), y = new Date(); y.setDate(y.getDate() - 1); return n.getHours() < 12 && !inviato(y) && y.getDay() % 6 !== 0 ? y : n; }
+// Target vuoto in Parametri: vale l'obiettivo di vendita del mese di collaborazione
+function targetFJD() { const s = M.Parametri.find(x => /^Inizio collaborazione/i.test(x.Parametro || "")), i = s && pd(s.Valore), t = new Date(); if (!i) return 0; const m = (t.getFullYear() - i.getFullYear()) * 12 + t.getMonth() - i.getMonth() + (t.getDate() < i.getDate() ? 0 : 1);
+  const r = (M.Obiettivi || []).find(r => String(r.Mese) === String(m) && Object.values(r).includes("sellout_usd")); return r ? num(r.Target) : 0; }
 export function daily(d0, cash) {
   const d = new Date(d0); d.setHours(0, 0, 0, 0); const d1 = piuLav(d, 1), me = new Date(d.getFullYear(), d.getMonth() + 1, 1), ms = new Date(d.getFullYear(), d.getMonth(), 1);
-  const rate = par(/^Cambio EUR/i), tgt = par(/^Target ordini mese/i), usd = e => (rate ? "$" + Math.round(e * rate) : "€" + Math.round(e)).replace(/\B(?=(\d{3})+$)/g, ",");
+  const rate = par(/^Cambio EUR/i), tgt = par(/^Target ordini mese/i) || targetFJD(), usd = e => (rate ? "$" + Math.round(e * rate) : "€" + Math.round(e)).replace(/\B(?=(\d{3})+$)/g, ",");
   const O = M["Opportunità"].filter(o => o["ID opportunità"]), op = o => !/^(Vinta|Persa)$/.test(o.Fase), val = o => num(o["Valore (€)"]), sum = l => l.reduce((t, o) => t + val(o), 0);
   const az = r => { const a = M.Aziende.find(x => x["ID azienda"] === r["ID azienda"]); return (a && a.Azienda) || r.Azienda || ""; }, nm = o => az(o) + " – " + (o["Prodotto principale"] || o["Nome opportunità"]);
   const esD = o => o["Data esito (vinta|persa)"] || o["Data esito (vinta | persa)"] || o["Data esito (vinta/persa)"], v$ = o => o && val(o) ? usd(val(o)) : "value TBD", dl = s => { const x = pd(s); return x ? x.toLocaleDateString("it-IT") : "TBD"; };

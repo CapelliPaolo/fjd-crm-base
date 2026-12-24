@@ -1,7 +1,10 @@
-import * as B from "./base.js?v=8101325";
-import * as G from "./regole.js?v=8101325";
-import * as P from "./report.js?v=8101325";
-import * as Sc from "./schede.js?v=8101325";
+import * as B from "./base.js?v=12241352";
+import * as G from "./regole.js?v=12241352";
+import * as P from "./report.js?v=12241352";
+import * as Sc from "./schede.js?v=12241352";
+import * as K from "./calcoli.js?v=12241352";
+import * as Ve from "./vendite.js?v=12241352";
+import * as Se from "./settimana.js?v=12241352";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const btn = (t, c, f, p) => h("button", { type: "button", class: "b " + c, on: { click: f }, ...p }, t);
@@ -16,12 +19,12 @@ const saltati = () => { try { const x = JSON.parse(localStorage.getItem(SK) || "
 const salta = id => { S.l = saltati().concat(id); try { localStorage.setItem(SK, JSON.stringify({ g: iso(new Date()), l: S.l })); } catch (e) { } };
 const pulisci = t => String(t || "").replace(/^\d{1,2}:\d{2} · /, "");
 
-let V = "oggi", ctx = null, scheda = null;
+let V = "oggi", ctx = null, scheda = null, chiude = "g";
 function vai(v, c) { V = v; ctx = c || null; if (v !== "aziende") scheda = null; disegna(); scrollTo(0, 0); }
 function testata(p) {
-  $("titolo").textContent = { oggi: "Oggi", registra: "Registra", aziende: "Aziende", chiusura: "Chiudi la giornata", scheda: "Scheda incontro" }[V];
+  $("titolo").textContent = { oggi: "Oggi", registra: "Registra", aziende: "Aziende", chiusura: chiude === "s" ? "Chiudi la settimana" : "Chiudi la giornata", pipeline: "Pipeline", nuova: "Nuova azienda", scheda: "Scheda incontro" }[V];
   $("data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
-  document.querySelectorAll("#schede button").forEach(b => b.dataset.v === (V === "scheda" ? "aziende" : V) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  document.querySelectorAll("#schede button").forEach(b => b.dataset.v === (V === "scheda" || V === "nuova" ? "aziende" : V) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const n = G.REGOLE.nuoviAlGiorno, rt = p.richFatti + p.richiami.length, bar = (t, a, b) => h("div", null, h("div", { class: "riga" }, h("span", null, t), h("b", null, a + " di " + b)), h("div", { class: "prog" }, h("i", { style: "width:" + (b ? Math.min(100, a / b * 100) : 100) + "%" })));
   $("ritmo").replaceChildren(bar("Contatti nuovi", p.nuoviOggi, n), bar("Richiami", p.richFatti, rt));
   const x = $("barra"); x.hidden = false; x.className = B.live ? "attiva" : ""; x.textContent = B.live ? "Attiva: salva in Interazioni" : "MODALITÀ PROVA: nulla viene salvato nella Base" + (B.simulate ? " · modifiche solo qui: " + B.simulate : "");
@@ -60,12 +63,12 @@ function vOggi(p) {
   } else out.push(h("section", { class: "card" }, h("h3", null, "Lista di oggi completata"), h("p", { class: "nota" }, p.nuovi.length ? "Restano " + p.nuovi.length + " aziende da contattare nei prossimi giorni." : "Tutte le aziende A e B in elenco hanno un contatto."), h("div", { class: "azioni" }, p.nuovi.length ? btn("Altri 3 contatti", "", () => { extra = p.nuoviOggi - G.REGOLE.nuoviAlGiorno + 3; disegna(); }) : null, btn("Chiudi la giornata", "n", () => vai("chiusura")))));
   if (q.length > 1) out.push(h("section", { class: "sez" }, h("h2", null, "Poi"), h("div", { class: "lista" }, q.slice(1).map(y => h("div", null, h("span", null, h("b", null, y.a.Azienda), h("br"), y.t), btn("Apri", "", () => vai("registra", y)))))));
   const tp = Sc.tuttiProblemi(); if (tp.length) out.push(h("section", { class: "sez" }, h("h2", null, "Problemi da risolvere (" + tp.length + ")"), h("div", { class: "lista" }, tp.slice(0, 5).map(q => rigaProblema(q, true)))));
-  if (p.demo.length) out.push(h("section", { class: "sez" }, h("h2", null, "Demo di oggi"), h("div", { class: "lista" }, p.demo.map(r => h("div", null, h("span", null, h("b", null, nome(r)), h("br"), [r["Ora inizio"], r.Prodotto].filter(Boolean).join(" · "))))), h("p", { class: "nota" }, "Si gestiscono nell'app attuale, in Pipeline.")));
+  if (p.demo.length) out.push(h("section", { class: "sez" }, h("h2", null, "Demo di oggi"), h("div", { class: "lista" }, p.demo.map(r => h("div", null, h("span", null, h("b", null, nome(r)), h("br"), [r["Ora inizio"], r.Prodotto].filter(Boolean).join(" · "))))), h("p", { class: "nota" }, "Le demo avranno un'app a parte.")));
   if (p.orfani.length) out.push(h("section", { class: "card giallo" }, h("div", null, h("b", null, p.orfani.length + " aziende contattate senza un prossimo passo."), " Decidi: richiamare o mettere in pausa."), h("div", { class: "lista" }, p.orfani.slice(0, G.REGOLE.orfaniAlGiorno).map(a => { const u = p.ultimo[a["ID azienda"]];
     return h("div", { style: "display:grid" }, h("span", null, h("b", null, a.Azienda), h("br"), h("span", { class: "nota" }, it(u.Data) + " · " + u.Tipo + (u.Risultato ? ": " + String(u.Risultato).slice(0, 110) : ""))), h("div", { class: "azioni" },
       btn("Richiama", "", e => lavora(e.target, async () => { const d = iso(G.piuLav(G.oggi(), 1)); await nuovaAtt({ az: a, tipo: "Telefonata", data: d, stato: "Da fare", obiettivo: "Riprendere il contatto" }); dico(a.Azienda + ": richiamo il " + it(d)); disegna(); })),
       btn("Pausa", "", e => lavora(e.target, async () => { await B.set("Aziende", a, { Stato: "In pausa" }); dico(a.Azienda + ": in pausa"); disegna(); })), btn("Apri", "", () => { scheda = a["ID azienda"]; V = "aziende"; disegna(); scrollTo(0, 0); }))); }))));
-  const g = P.giornoReport(); out.push(h("div", { class: "lista" }, h("div", null, h("span", null, h("b", null, "Daily report"), h("br"), P.inviato(g) ? "Inviato" : "Da inviare entro le 06:30 di domani"), btn("Apri", "", () => vai("chiusura")))));
+  const g = P.giornoReport(); out.push(h("div", { class: "lista" }, h("div", null, h("span", null, h("b", null, "Daily report"), h("br"), P.inviato(g) ? "Inviato" : "Da inviare entro le 06:30 di domani"), btn("Apri", "", () => { chiude = "g"; vai("chiusura"); })), SE.daInviare().map(x => h("div", null, h("span", null, h("b", null, "Report settimanale"), h("br"), "Settimana del " + it(iso(x.a)) + (x.tardi ? ": in ritardo, era per il " : ": entro il ") + it(iso(x.entro))), btn("Apri", "", () => { chiude = "s"; SE.azzera(); vai("chiusura"); })))));
   return out;
 }
 
@@ -76,15 +79,15 @@ async function nuovaAtt(o) {
   await B.add("Interazioni", { ID: id, Registro: "Attività", Data: o.data, "Ora inizio": ora, Stato: o.stato, Tipo: o.tipo, "ID azienda": o.az["ID azienda"], Azienda: o.az.Azienda, Contatto: o.contatto || "", Obiettivo: (ora && o.stato === "Da fare" ? ora + " · " : "") + (o.obiettivo || ""), Esito: o.esito || "", Risultato: o.risultato || "", Responsabile: "Paolo Capelli", "ID opportunità": op.length === 1 ? op[0]["ID opportunità"] : "", Note: o.note || "", "Durata (h)": o.durata || "" }); return id;
 }
 const ORD = ["Da verificare", "Verificato", "Da contattare", "Contattato"];
-function cercaAz(scelta) {
+function cercaAz(scelta, crea) {
   const i = h("input", { type: "search", placeholder: "Nome, comune o ID", autocomplete: "off" }), l = h("div", { class: "lista", hidden: true });
   const n = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   i.addEventListener("input", () => { const q = n(i.value).split(/\s+/).filter(Boolean); l.hidden = !q.length; if (!q.length) return; const r = M.Aziende.filter(a => { const t = n([a["ID azienda"], a.Azienda, a["Ragione sociale"], a.Comune, a.Provincia].join(" ")); return q.every(x => t.includes(x)); }).slice(0, 12);
-    l.replaceChildren(...(r.length ? r.map(a => h("div", null, h("span", null, h("b", null, a.Azienda), h("br"), h("span", { class: "nota" }, [luogo(a), a.Stato].filter(Boolean).join(" · "))), btn("Scegli", "", () => scelta(a)))) : [h("div", null, "Nessuna azienda trovata.")])); });
+    l.replaceChildren(...[...(r.length ? r.map(a => h("div", null, h("span", null, h("b", null, a.Azienda), h("br"), h("span", { class: "nota" }, [luogo(a), a.Stato].filter(Boolean).join(" · "))), btn("Scegli", "", () => scelta(a)))) : [h("div", null, "Nessuna azienda trovata.")]), crea && h("div", null, h("span", null, "Non è in elenco?"), btn("+ Nuova azienda", "", () => VE.nuova(i.value.trim())))].filter(Boolean)); });
   return h("section", { class: "sez" }, campo("Azienda", i), l);
 }
 function vRegistra(p) {
-  if (!ctx) return [h("p", { class: "nota" }, "Cerca l'azienda per registrare un'attività fuori lista."), cercaAz(a => vai("registra", { a }))];
+  if (!ctx) return [h("p", { class: "nota" }, "Cerca l'azienda per registrare un'attività fuori lista."), cercaAz(a => vai("registra", { a }), true)];
   const a = ctx.a, id = a["ID azienda"], vuoti = G.tentativi(M, id), rec = recapiti(a), D = ctx.f = ctx.f || { tipo: ctx.tipo || (ctx.r && G.TIPI.includes(ctx.r.Tipo) ? ctx.r.Tipo : "Telefonata"), data: iso(new Date()), contatto: (ctx.r && ctx.r.Contatto) || rec.nomi[0] || "", testo: "", cons: "", cl: classe(a), motivo: "", esito: "", passi: null, demo: false, prod: [] };
   const mail = D.tipo === "Email", E = [mail ? "Email inviata" : "Non risponde", "Interessato", "Più avanti", "Non interessato"], NE = { "Più avanti": "Richiama più avanti" };
   const inp = (k, pr) => { const e = h("input", { value: D[k], ...pr }); e.addEventListener("input", () => D[k] = e.value); return e; };
@@ -155,6 +158,9 @@ function apriReport(r) {
       par("Prossimi passi", passi.map(x => it(x.Data) + (x["Ora inizio"] ? ", ore " + x["Ora inizio"] : "") + ": " + x.Tipo + (!cli && pulisci(x.Obiettivo) ? ", " + pulisci(x.Obiettivo) : "")).join("\n")), par("Demo richiesta", rd.map(x => String(x.Prodotti).replace(/ \(RM21 Pro\)/g, "")).join("\n")), cli ? h("p", { style: "margin-top:22px" }, "Paolo Capelli\nCountry Manager FJDynamics Italia") : null]; },
     "Rileggi prima di inviarlo: nelle attività registrate con l'app precedente i fatti possono contenere anche tue valutazioni. Puoi correggere il testo qui.");
 }
+const copia = async (t, b) => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = h("textarea", { value: t }); document.body.append(x); x.select(); document.execCommand("copy"); x.remove(); } const o = b.textContent; b.textContent = "Copiato"; setTimeout(() => b.textContent = o, 1500); };
+const VE = Ve.crea({ h, btn, campo, sel, az, luogo, it, dico, lavora, cercaAz, vai, nuovaAtt, disegna: () => disegna(), apriAz: id => apriAz(id) });
+const SE = Se.crea({ h, btn, campo, sel, it, dico, lavora, copia, disegna: () => disegna() });
 const SCH = Sc.crea({ h, btn, campo, sel, az, luogo, it, dico, lavora, disegna: () => disegna(), vai, nuovaAtt, pulisci, foglio, nomi: a => recapiti(a).nomi, azienda: id => apriAz(id) });
 function apriAz(id) { scheda = id; ctx = null; V = "aziende"; disegna(); scrollTo(0, 0); }
 const chi = p => p.chi === "Noi" ? "noi" : (p.chi || "").toLowerCase();
@@ -162,7 +168,7 @@ const rigaProblema = (p, n) => h("div", null, h("span", null, n && [h("b", null,
 
 // ---------- Aziende ----------
 function vAziende() {
-  if (!scheda) return [cercaAz(a => { scheda = a["ID azienda"]; disegna(); scrollTo(0, 0); })];
+  if (!scheda) return [cercaAz(a => { scheda = a["ID azienda"]; disegna(); scrollTo(0, 0); }, true), btn("+ Nuova azienda", "", () => VE.nuova())];
   const a = az(scheda), id = scheda, l = M.Interazioni.filter(r => r["ID azienda"] === id).sort((x, y) => (pd(y.Data) || 0) - (pd(x.Data) || 0)), ap = l.filter(r => r.Registro !== "Scheda incontro" && /^(Da fare|Da confermare|Confermata)$/.test(r.Stato)).reverse(), at = new Set(l.filter(r => r.Registro === "Attività" && r.Stato === "Fatta").map(r => r.Data)), fa = l.filter(r => r.Stato === "Fatta" && r.Registro !== "Scheda incontro" && !(r.Registro === "Appuntamento" && at.has(r.Data))), pb = Sc.problemi(id), si = Sc.schedeDi(id), op = M["Opportunità"].filter(o => o["ID azienda"] === id), con = M.Contatti.filter(c => c["ID azienda"] === id);
   const f = {}; const fi = (k, t, p) => campo(t, f[k] = h("input", p));
   const dt = h("details", null, h("summary", { style: "min-height:44px;font-weight:600;cursor:pointer" }, "+ Nuovo contatto"), h("div", { class: "due" }, fi("Nome", "Nome e cognome"), fi("Ruolo", "Ruolo"), fi("Email", "Email", { type: "email" }), fi("Telefono", "Telefono", { type: "tel" })), h("div", { style: "margin-top:10px" }, btn("Aggiungi", "n", e => lavora(e.target, async () => { const n = f.Nome.value.trim(); if (!n) throw Error("scrivi il nome"); if (con.some(c => String(c.Nome).toLowerCase() === n.toLowerCase())) throw Error("contatto già presente"); await B.fresh("Contatti"); await B.add("Contatti", { "ID contatto": B.nextId("Contatti", "ID contatto", "C-"), "ID azienda": id, Azienda: a.Azienda, Nome: n, Ruolo: f.Ruolo.value.trim() ? [f.Ruolo.value.trim().replace(/,/g, " /")] : "", Email: f.Email.value.trim(), Telefono: f.Telefono.value.trim(), Principale: "No" }); dico("Contatto aggiunto"); disegna(); }))));
@@ -173,7 +179,7 @@ function vAziende() {
   return [btn("← Cerca un'altra azienda", "", () => { scheda = null; disegna(); }), h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [id, a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a)].filter(Boolean).join(" · "))), righeRec(a), bloccoClasse(a, K, sc), btn("Registra un'attività", "p", () => vai("registra", { a })), btn("Nuova scheda incontro", "", () => SCH.apri(a)), dt),
   pb.length ? h("section", { class: "sez" }, h("h2", null, "Problemi aperti"), h("div", { class: "lista giallo" }, pb.map(q => rigaProblema(q)))) : null,
   si.length ? h("section", { class: "sez" }, h("h2", null, "Schede incontro"), h("div", { class: "lista" }, si.map(r => h("div", null, h("span", null, h("b", null, it(r.Data) + " · " + r.Tipo), h("br"), h("span", { class: "nota" }, r.ID + " · " + ({ "Fatta": "completata", "Da fare": "preparata" }[r.Stato] || "bozza"))), h("div", { class: "azioni" }, btn("Apri", "", () => SCH.apri(a, null, r)), btn("Scheda", "", () => SCH.report(r))))))) : null,
-  op.length ? h("section", { class: "sez" }, h("h2", null, "Opportunità"), h("div", { class: "lista" }, op.map(o => h("div", null, h("span", null, h("b", null, o["Nome opportunità"]), h("br"), [o.Fase, o["Valore (€)"] && "€ " + B.num(o["Valore (€)"]).toLocaleString("it-IT")].filter(Boolean).join(" · ")))))) : null,
+  h("section", { class: "sez" }, h("h2", null, "Opportunità"), op.length ? h("div", { class: "lista" }, op.map(VE.riga)) : null, btn("+ Nuova opportunità", "", () => VE.apri(null, a))),
   ap.length ? h("section", { class: "sez" }, h("h2", null, "Da fare"), h("div", { class: "lista" }, ap.map(r => h("div", null, h("span", null, h("b", null, it(r.Data) + (r["Ora inizio"] ? " " + r["Ora inizio"] : "") + " · " + r.Tipo), h("br"), pulisci(r.Obiettivo)), r.Registro === "Demo" ? null : h("div", { class: "azioni" }, btn("Registra", "", () => vai("registra", { a, r })), Sc.incontro(r) && btn(Sc.perRif(r.ID) ? "Scheda" : "Prepara scheda", "", () => SCH.apri(a, r))))))) : null,
   h("section", { class: "sez" }, h("h2", null, "Storico"), fa.length ? h("div", { class: "card", style: "gap:0" }, fa.map(r => h("div", { class: "tempo" }, h("b", null, it(r.Data) + " · " + r.Tipo + (r.Esito ? " · " + r.Esito : "")), [r.Contatto, r.Risultato, r.Note].filter(Boolean).join("\n"), h("div", { class: "azioni" }, btn("Report", "", () => apriReport(r)), Sc.incontro(r) && !Sc.perRif(r.ID) && btn("Crea scheda incontro", "", () => SCH.apri(a, r)))))) : h("p", { class: "nota" }, "Nessuna attività registrata."))];
 }
@@ -181,11 +187,14 @@ function vAziende() {
 // ---------- Chiusura ----------
 let R = null;
 function vChiusura(p) {
+  const w = SE.daInviare().length, sc = (k, t) => btn(t, "", () => { chiude = k; disegna(); scrollTo(0, 0); }, { "aria-pressed": String(chiude === k) }), testa = h("div", { class: "due" }, sc("g", "Giornata"), sc("s", "Settimana" + (w ? " (" + w + ")" : "")));
+  return [testa, ...(chiude === "s" ? SE.vista() : vGiornata(p))];
+}
+function vGiornata(p) {
   const q = coda(p), imp = p.fattiOggi.filter(r => r.Esito === "Impegno ottenuto").length, dom = G.piuLav(G.oggi(), 1), rd = M.Interazioni.filter(r => r.Registro !== "Scheda incontro" && /^(Da fare|Da confermare|Confermata)$/.test(r.Stato) && iso(pd(r.Data) || new Date(0)) === iso(dom)).length;
   const num = (n, t) => h("div", { class: "card", style: "gap:2px;padding:13px" }, h("b", { style: "font-size:23px" }, n), h("span", { class: "nota" }, t));
   if (!R) { const g = P.giornoReport(); R = { g, cash: "", ...P.daily(g, 0) }; }
   const T = {}, ck = [!R.tgt && "target del mese mancante in Parametri", !R.v.res && "nessuna attività nel giorno", "traduci in inglese i testi in italiano", "Updated Business Judgment: scrivi tu il giudizio"].filter(Boolean);
-  const copia = async (t, b) => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = h("textarea", { value: t }); document.body.append(x); x.select(); document.execCommand("copy"); x.remove(); } const o = b.textContent; b.textContent = "Copiato"; setTimeout(() => b.textContent = o, 1500); };
   const gi = h("input", { type: "date", value: iso(R.g) }); gi.addEventListener("change", () => { if (pd(gi.value)) { R = { g: pd(gi.value), ...P.daily(pd(gi.value), 0) }; disegna(); } });
   const campi = P.CAMPI.map(([k, t, l]) => { const e = T[k] = l ? h("textarea", { rows: Math.min(9, String(R.v[k]).split("\n").length + 2), value: R.v[k] }) : h("input", { value: R.v[k] }); e.addEventListener("input", () => R.v[k] = e.value); return h("div", { class: "sez" }, h("div", { class: "riga c" }, h("b", null, t), btn("Copia", "", ev => copia(e.value, ev.target))), e); });
   const inv = P.inviato(R.g);
@@ -197,7 +206,12 @@ function vChiusura(p) {
     btn("Segna come inviato", "n", e => lavora(e.target, async () => { const n = P.CAMPI.map(c => c[1]), o = { "Data invio": it(iso(new Date())), "Giorno del report": it(iso(R.g)), "Cambio EUR→USD": String(R.rate || "").replace(".", ",") }; n.forEach((c, i) => o[c] = R.v[P.CAMPI[i][0]]); if (inv) await B.set("Daily inviati", inv, o); else await B.add("Daily inviati", o); dico("Daily segnato come inviato"); disegna(); })))];
 }
 
-function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, scheda: SCH.vista }[V]; $("vista").replaceChildren(...f(p).flat().filter(Boolean)); }
-document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") R = null; scheda = null; vai(b.dataset.v); }));
-try { await B.load(); disegna(); window.__crm = { B, G, P, M }; }
+const cru = async () => { if (await K.cruscotto() < 0) { clearTimeout(tC); tC = setTimeout(cru, 6e4); } };
+let tC, letto = Date.now();
+// Pagina lasciata aperta: rilegge i dati solo quando non c'è un modulo in compilazione.
+async function aggiorna() { if (V !== "oggi" || document.hidden || !B.live) return; letto = Date.now(); try { for (const t of ["Interazioni", "Opportunità", "Daily inviati", "Report inviati"]) await B.fresh(t); if (V === "oggi") disegna(); } catch (e) { console.warn(e); } }
+function creaPagina() { document.querySelector("header").hidden = true; $("barra").hidden = true; $("vista").replaceChildren(h("section", { class: "card" }, h("h3", null, "CRM quotidiano"), h("div", null, "Collegato alla Base. Aggiungilo alla pagina per usarlo dalla barra a sinistra."), btn("Aggiungi alla pagina", "p", e => lavora(e.target, async () => { await B.aggiungiPagina(); })))); }
+function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; $("vista").replaceChildren(...f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
+document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); scheda = null; vai(b.dataset.v); }));
+try { await B.load(); if (B.daAggiungere()) creaPagina(); else { disegna(); setInterval(aggiorna, 18e5); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - letto > 3e5) aggiorna(); }); } window.__crm = { B, G, P, M, K }; }
 catch (e) { console.error(e); $("vista").replaceChildren(h("p", null, "Non riesco a leggere la Base: " + (e && e.message || e))); }

@@ -51,3 +51,8 @@ body.rep{overflow:hidden}
 .voce{padding:7px 0;border-bottom:1px solid #E6E6E3;break-inside:avoid}.stato{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:#EDEDEA;font-size:12px}
 .scorri{overflow-x:auto}.foglio table.griglia th{width:auto;color:#141414;font-weight:700}.foglio table.griglia td{vertical-align:top}.foglio table.griglia .dt{white-space:nowrap}.foglio tr{break-inside:avoid}
 .due input[type=date],.due input[type=time]{padding:9px 7px;font-size:14px}
+nav button{padding:0 4px;font-size:13px}@media(min-width:420px){nav button{font-size:14px;padding:0 7px}}
+summary.som{min-height:32px;font-weight:700;cursor:pointer}summary.pic{font-weight:600;font-size:14px}details[open]>summary.som{margin-bottom:10px}
+.prog.chiara{height:7px;border-radius:4px;background:#E6E6E3;overflow:hidden}.prog.chiara i{display:block;height:100%;background:#3A6B49}
+details.card{display:block}
+#ritmo b,.lista .b{white-space:nowrap}

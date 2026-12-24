@@ -1,7 +1,7 @@
 // Accesso alla Base: letture per nome di campo, scritture vere solo se la modalità è attiva.
 // In prova ogni modifica resta nel modello in memoria e si perde ricaricando.
-import { bitable, FieldType as T } from "https://cdn.jsdelivr.net/npm/@lark-base-open/js-sdk@1.0.2/+esm";
-import * as IX from "./interazioni.js?v=8101325";
+import { bitable, dashboard, FieldType as T } from "https://cdn.jsdelivr.net/npm/@lark-base-open/js-sdk@1.0.2/+esm";
+import * as IX from "./interazioni.js?v=12241352";
 
 export const M = {};          // righe per tabella: { campo: testo, _id: record }
 export let live = false;
@@ -45,6 +45,10 @@ async function enc(name, f, v) {
     default: return [{ type: "text", text: String(v) }];
   }
 }
+// Pagina a sinistra: finché non è stata aggiunta, Lark apre l'app in modalità «crea» e aspetta la conferma.
+export const daAggiungere = () => /[?&]is(Create|Config)=1/.test(location.href);
+export const aggiungiPagina = () => dashboard.saveConfig({ dataConditions: [], customConfig: { app: "crm" } });
+export const leggi = name => read(name);
 async function read(name) {
   const t = TB[name]; if (!t) return null;
   const fs = MT[name] = await t.getFieldMetaList(), out = []; let tok, more = true;
@@ -55,7 +59,7 @@ async function read(name) {
   }
   return out;
 }
-const OTHER = ["Contatti", "Opportunità", "Richieste demo", "Temi Kea", "Daily inviati"];
+const OTHER = ["Contatti", "Opportunità", "Richieste demo", "Temi Kea", "Daily inviati", "Obiettivi", "Report inviati"];
 export async function load() {
   for (const t of await bitable.base.getTableList()) TB[await t.getName()] = t;
   M.Parametri = await read("Parametri") || [];
@@ -70,10 +74,10 @@ export async function load() {
       for (const r of rows) { const o = IX.convert(k, names, names.map(n => r[n])); if (o.ID) { o._id = "orig:" + r._id; M.Interazioni.push(o); } }
     }
   }
-  for (const n of OTHER) M[n] = await read(n) || [];
+  await Promise.all(OTHER.map(async n => { M[n] = await read(n) || []; }));
 }
 // Prima di una scrittura vera rilegge la tabella: evita ID doppi se è aperta un'altra finestra.
-export async function fresh(name) { if (live) { const r = await read(name); if (r) M[name] = name === "Interazioni" ? r.filter(x => x.ID) : r; } }
+export async function fresh(name) { if (live) { const r = await read(name); if (r) M[name] = name === "Interazioni" ? r.filter(x => x.ID) : name === "Aziende" ? r.filter(x => x["ID azienda"]) : r; } }
 export let simulate = 0;
 export async function add(name, o) {
   if (live) {
