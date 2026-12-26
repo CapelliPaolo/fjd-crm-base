@@ -1,7 +1,7 @@
 // Accesso alla Base: letture per nome di campo, scritture vere solo se la modalità è attiva.
 // In prova ogni modifica resta nel modello in memoria e si perde ricaricando.
 import { bitable, dashboard, FieldType as T } from "https://cdn.jsdelivr.net/npm/@lark-base-open/js-sdk@1.0.2/+esm";
-import * as IX from "./interazioni.js?v=12241429";
+import * as IX from "./interazioni.js?v=12261030";
 
 export const M = {};          // righe per tabella: { campo: testo, _id: record }
 export let live = false;
@@ -75,6 +75,12 @@ export async function load() {
     }
   }
   await Promise.all(OTHER.map(async n => { M[n] = await read(n) || []; }));
+  await assicura("Opportunità", "Data cambio fase");
+}
+// Crea un campo data che manca (una volta sola); se la Base lo rifiuta l'app continua senza.
+async function assicura(name, campo) {
+  const t = TB[name]; if (!live || !t || !MT[name] || MT[name].some(f => f.name === campo)) return;
+  try { await t.addField({ type: T.DateTime, name: campo }); MT[name] = await t.getFieldMetaList(); } catch (e) { console.warn("Campo non creato: " + campo, e); }
 }
 // Prima di una scrittura vera rilegge la tabella: evita ID doppi se è aperta un'altra finestra.
 export async function fresh(name) { if (live) { const r = await read(name); if (r) M[name] = name === "Interazioni" ? r.filter(x => x.ID) : name === "Aziende" ? r.filter(x => x["ID azienda"]) : r; } }
