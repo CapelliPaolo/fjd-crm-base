@@ -1,10 +1,10 @@
-import * as B from "./base.js?v=12261030";
-import * as G from "./regole.js?v=12261030";
-import * as P from "./report.js?v=12261030";
-import * as Sc from "./schede.js?v=12261030";
-import * as K from "./calcoli.js?v=12261030";
-import * as Ve from "./vendite.js?v=12261030";
-import * as Se from "./settimana.js?v=12261030";
+import * as B from "./base.js?v=12271945";
+import * as G from "./regole.js?v=12271945";
+import * as P from "./report.js?v=12271945";
+import * as Sc from "./schede.js?v=12271945";
+import * as K from "./calcoli.js?v=12271945";
+import * as Ve from "./vendite.js?v=12271945";
+import * as Se from "./settimana.js?v=12271945";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
