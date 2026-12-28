@@ -1,9 +1,9 @@
 // Pipeline (opportunità) e nuova azienda.
 // Vista principale: lista per scadenza del prossimo passo, con la striscia «Da sistemare»; il Kanban è solo una vista.
-import * as B from "./base.js?v=12271945";
-import * as G from "./regole.js?v=12271945";
-import * as K from "./calcoli.js?v=12271945";
-import { PROB } from "./report.js?v=12271945";
+import * as B from "./base.js?v=12281030";
+import * as G from "./regole.js?v=12281030";
+import * as K from "./calcoli.js?v=12281030";
+import { PROB } from "./report.js?v=12281030";
 const { M, iso, pd, num } = B, Q = ["Ruolo", "Problema", "Soluzione attuale", "Capacità assistenza", "Decisore", "Budget e modalità", "Tempi"];
 export const CF = "Data cambio fase";
 export function crea(u) {

@@ -1,10 +1,11 @@
-import * as B from "./base.js?v=12271945";
-import * as G from "./regole.js?v=12271945";
-import * as P from "./report.js?v=12271945";
-import * as Sc from "./schede.js?v=12271945";
-import * as K from "./calcoli.js?v=12271945";
-import * as Ve from "./vendite.js?v=12271945";
-import * as Se from "./settimana.js?v=12271945";
+import * as B from "./base.js?v=12281030";
+import * as G from "./regole.js?v=12281030";
+import * as P from "./report.js?v=12281030";
+import * as Sc from "./schede.js?v=12281030";
+import * as K from "./calcoli.js?v=12281030";
+import * as Ve from "./vendite.js?v=12281030";
+import * as Se from "./settimana.js?v=12281030";
+import * as Ca from "./call.js?v=12281030";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
@@ -23,7 +24,7 @@ const pulisci = t => String(t || "").replace(/^\d{1,2}:\d{2} · /, "");
 let V = "oggi", ctx = null, scheda = null, chiude = "g";
 function vai(v, c) { V = v; ctx = c || null; if (v !== "aziende") scheda = null; disegna(); scrollTo(0, 0); }
 function testata(p) {
-  $("titolo").textContent = { oggi: "Oggi", registra: "Registra", aziende: "Aziende", chiusura: chiude === "s" ? "Chiudi la settimana" : "Chiudi la giornata", pipeline: "Pipeline", nuova: "Nuova azienda", scheda: "Scheda incontro" }[V];
+  $("titolo").textContent = { oggi: "Oggi", registra: "Registra", aziende: "Aziende", chiusura: chiude === "s" ? "Chiudi la settimana" : "Chiudi la giornata", pipeline: "Pipeline", call: "Weekly call", nuova: "Nuova azienda", scheda: "Scheda incontro" }[V];
   $("data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
   document.querySelectorAll("#schede button").forEach(b => b.dataset.v === (V === "scheda" || V === "nuova" ? "aziende" : V) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const n = G.REGOLE.nuoviAlGiorno, rt = p.richFatti + p.richiami.length, bar = (t, a, b) => h("div", null, h("div", { class: "riga" }, h("span", null, t), h("b", null, a + " di " + b)), h("div", { class: "prog" }, h("i", { style: "width:" + (b ? Math.min(100, a / b * 100) : 100) + "%" })));
@@ -162,6 +163,7 @@ function apriReport(r) {
 const copia = async (t, b) => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = h("textarea", { value: t }); document.body.append(x); x.select(); document.execCommand("copy"); x.remove(); } const o = b.textContent; b.textContent = "Copiato"; setTimeout(() => b.textContent = o, 1500); };
 const VE = Ve.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, cercaAz, vai, nuovaAtt, disegna: () => disegna(), apriAz: id => apriAz(id) });
 const SE = Se.crea({ h, btn, col, campo, sel, it, dico, lavora, copia, disegna: () => disegna() });
+const CA = Ca.crea({ h, btn, az, dico, lavora, disegna: () => disegna(), su: () => { const c = document.querySelector("#vista .col"); if (c) c.scrollTop = 0; scrollTo(0, 0); }, apriOpp: o => VE.apri(o) });
 const SCH = Sc.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna: () => disegna(), vai, nuovaAtt, pulisci, foglio, nomi: a => recapiti(a).nomi, azienda: id => apriAz(id) });
 function apriAz(id) { scheda = id; ctx = null; V = "aziende"; disegna(); scrollTo(0, 0); }
 const chi = p => p.chi === "Noi" ? "noi" : (p.chi || "").toLowerCase();
@@ -214,8 +216,10 @@ function impagina(l) { const m = $("vista"), c = [], top = {}; m.querySelectorAl
   const k = c.filter(Boolean); m.className = "n" + k.length; m.replaceChildren(...k); if (impagina.vf === vf) k.forEach((x, i) => x.scrollTop = top[i] || 0); impagina.vf = vf; }
 // Pagina lasciata aperta: rilegge i dati solo quando non c'è un modulo in compilazione.
 async function aggiorna() { if (V !== "oggi" || document.hidden || !B.live) return; letto = Date.now(); try { for (const t of ["Interazioni", "Opportunità", "Daily inviati", "Report inviati"]) await B.fresh(t); if (V === "oggi") disegna(); } catch (e) { console.warn(e); } }
+// Weekly call: apre subito con i dati in memoria e li rilegge dalla Base.
+async function rileggi() { if (!B.live) return; try { for (const t of ["Interazioni", "Opportunità", "Aziende", "Temi Kea"]) await B.fresh(t); if (V === "call") disegna(); } catch (e) { console.warn(e); } }
 function creaPagina() { document.querySelector("header").hidden = true; $("barra").hidden = true; $("vista").replaceChildren(h("section", { class: "card" }, h("h3", null, "CRM quotidiano"), h("div", null, "Collegato alla Base. Aggiungilo alla pagina per usarlo dalla barra a sinistra."), btn("Aggiungi alla pagina", "p", e => lavora(e.target, async () => { await B.aggiungiPagina(); })))); }
-function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; impagina(f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
-document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); scheda = null; vai(b.dataset.v); }));
+function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, call: CA.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; impagina(f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
+document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); if (b.dataset.v === "call") { CA.azzera(); rileggi(); } scheda = null; vai(b.dataset.v); }));
 try { await B.load(); if (B.daAggiungere()) creaPagina(); else { disegna(); setInterval(aggiorna, 18e5); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - letto > 3e5) aggiorna(); }); } window.__crm = { B, G, P, M, K }; }
 catch (e) { console.error(e); $("vista").replaceChildren(h("p", null, "Non riesco a leggere la Base: " + (e && e.message || e))); }
