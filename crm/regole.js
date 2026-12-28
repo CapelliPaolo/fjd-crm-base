@@ -1,6 +1,6 @@
 // Ritmo di prospezione: tutte le regole stanno qui.
-import { pd, iso } from "./base.js?v=12281145";
-export const REGOLE = { nuoviAlGiorno: 10, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 5 };
+import { pd, iso } from "./base.js?v=12282110";
+export const REGOLE = { nuoviAlGiorno: 10, dealerAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 5 };
 export const TIPI = ["Telefonata", "Email", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Demo / prova", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
 export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
 // Classificazione: elenchi chiusi. Il ruolo aggiorna anche la Vista, che decide l'ordine delle chiamate.
@@ -8,7 +8,9 @@ export const RUOLO = { "End user golf": "Golf e campi pratica", "End user calcio
 export const STATI = ["Da verificare", "Contattato", "Interessato", "In trattativa", "Demo da pianificare", "In pausa", "Scartato", "Firmato / cliente"];
 export const MARCHI = ["Toro", "John Deere", "Jacobsen", "Ransomes", "Husqvarna", "Kress", "Grillo", "Kubota", "ECHO Robotics", "Stihl"];
 export const haRecapito = (M, a, idx) => String(a.Telefono || "").replace(/\D/g, "").length > 5 || /@/.test(a.Email || "") || !!idx[a["ID azienda"]];
-export const obiettivo = a => a.Vista === "Golf e campi pratica" ? "sapere chi decide sul taglio e fissare una visita o una video call" : a.Vista === "Partner chiave" ? "trovare il referente giusto e capire come collaborare" : "capire clienti, assistenza e interesse a una prova";
+// I contatti nuovi del giorno si dividono in due gruppi: potenziali dealer e clienti finali (golf club, società e associazioni sportive)
+export const eDealer = a => /Dealer|Distributore/i.test(a.Ruolo || "") || /^(Dealer|Distributori|Operatori)/.test(a.Vista || "") || Object.keys(a).some(k => /^Marchi robot rivenduti/.test(k) && a[k]);
+export const obiettivo = a => a.Vista === "Sviluppi futuri" ? "sapere chi gestisce i campi e chi decide, e fissare una visita o una video call" : a.Vista === "Golf e campi pratica" ? "sapere chi decide sul taglio e fissare una visita o una video call" : a.Vista === "Partner chiave" ? "trovare il referente giusto e capire come collaborare" : "capire clienti, assistenza e interesse a una prova";
 const FISSE = ["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"];
 const REG = ["Piemonte", "Valle d'Aosta", "Liguria", "Lombardia", "Emilia-Romagna", "Veneto", "Trentino-Alto Adige", "Friuli-Venezia Giulia", "Toscana"];
 const FUORI = ["Scartato", "Firmato / cliente", "In pausa"];
@@ -28,7 +30,9 @@ export function tentativi(M, id) {   // tentativi a vuoto dopo l'ultimo contatto
   const l = M.Interazioni.filter(r => r["ID azienda"] === id && fatto(r)).sort((a, b) => pd(b.Data) - pd(a.Data) || String(b.ID).localeCompare(String(a.ID))); let n = 0;
   for (const r of l) { if (nonRisp(r)) n++; else break; } return n;
 }
-function gruppo(a) { const p = a["Priorità proposta"], v = a.Vista, g = v === "Golf e campi pratica"; return v === "Sviluppi futuri" ? -1 : p === "A" ? (g ? 1 : 0) : p === "B" ? (g ? 3 : 2) : -1; }
+// Dealer che risultano già attivi sul golf (verifica nei locator Toro e John Deere): prima degli altri
+const suGolf = a => /Golf confermato|Autorizzato Toro golf/i.test(a["Verifica rete"] || "");
+function gruppo(a) { const p = a["Priorità proposta"]; return p === "A" ? 0 : p === "B" ? 1 : -1; }
 export function piano(M, saltati = []) {
   const t = oggi(), ts = iso(t), by = {};
   for (const r of M.Interazioni) { const id = r["ID azienda"]; if (!id) continue; const z = by[id] = by[id] || { vere: 0, vuoti: [], aperti: 0, prima: null };
@@ -48,13 +52,22 @@ export function piano(M, saltati = []) {
     if (g >= 0) nuovi.push({ a, g, n: 0 }); }
   const rr = x => { const i = REG.indexOf(String(x || "").trim()); return i < 0 ? REG.length : i; };
   for (const x of nuovi) x.senza = !haRecapito(M, x.a, idx);
-  nuovi.sort((x, y) => x.senza - y.senza || x.g - y.g || (y.n > 0) - (x.n > 0) || rr(x.a.Regione) - rr(y.a.Regione) || String(x.a.Azienda).localeCompare(String(y.a.Azienda)));
+  nuovi.sort((x, y) => x.senza - y.senza || x.g - y.g || (y.n > 0) - (x.n > 0) || suGolf(y.a) - suGolf(x.a) || rr(x.a.Regione) - rr(y.a.Regione) || String(x.a.Azienda).localeCompare(String(y.a.Azienda)));
   const ultimo = {}; for (const r of M.Interazioni) if (fatto(r) && pd(r.Data)) { const k = r["ID azienda"]; if (!ultimo[k] || pd(r.Data) > pd(ultimo[k].Data)) ultimo[k] = r; }
   const PR = { A: 0, B: 1 }; orfani.sort((x, y) => (PR[x["Priorità proposta"]] ?? 2) - (PR[y["Priorità proposta"]] ?? 2) || pd(ultimo[x["ID azienda"]].Data) - pd(ultimo[y["ID azienda"]].Data));
   const fattiOggi = M.Interazioni.filter(r => fatto(r) && r.Registro === "Attività" && !interna(r) && iso(pd(r.Data) || new Date(0)) === ts);
-  const nuoviOggi = new Set(fattiOggi.map(r => r["ID azienda"]).filter(id => by[id] && by[id].prima && iso(by[id].prima) === ts)).size;
+  const primi = [...new Set(fattiOggi.map(r => r["ID azienda"]).filter(id => by[id] && by[id].prima && iso(by[id].prima) === ts))], nuoviOggi = primi.length;
+  const dealerOggi = primi.filter(id => { const a = M.Aziende.find(x => x["ID azienda"] === id); return a && eDealer(a); }).length, clientiOggi = nuoviOggi - dealerOggi;
   const richFatti = new Set(fattiOggi.map(r => r["ID azienda"]).filter(id => by[id] && by[id].prima && iso(by[id].prima) !== ts)).size;
-  return { richiami, demo, nuovi: nuovi.filter(x => !saltati.includes(x.a["ID azienda"])), totNuovi: nuovi.length, orfani, ultimo, nuoviOggi, richFatti, fattiOggi };
+  return { richiami, demo, nuovi: nuovi.filter(x => !saltati.includes(x.a["ID azienda"])), totNuovi: nuovi.length, orfani, ultimo, nuoviOggi, dealerOggi, clientiOggi, richFatti, fattiOggi };
+}
+// Contatti nuovi da proporre adesso: quota per gruppo, alternati; se un gruppo è finito lo completa l'altro
+export function daContattare(p, extra = 0) {
+  const qD = REGOLE.dealerAlGiorno, qC = REGOLE.nuoviAlGiorno - qD, D = p.nuovi.filter(x => eDealer(x.a)), C = p.nuovi.filter(x => !eDealer(x.a));
+  const rD = Math.max(0, qD - p.dealerOggi), rC = Math.max(0, qC - p.clientiOggi), n = Math.max(rD + rC, REGOLE.nuoviAlGiorno + extra - p.nuoviOggi);
+  const d = D.slice(0, rD), c = C.slice(0, rC), rD2 = D.slice(d.length), rC2 = C.slice(c.length);
+  while (d.length + c.length < n && (rD2.length || rC2.length)) { if (rD2.length && (d.length <= c.length || !rC2.length)) d.push(rD2.shift()); else c.push(rC2.shift()); }
+  const out = []; for (let i = 0; i < Math.max(d.length, c.length); i++) { if (d[i]) out.push(d[i]); if (c[i]) out.push(c[i]); } return out;
 }
 // Prossimo passo proposto per ogni esito
 export function proposta(esito, tipo, vuoti) {

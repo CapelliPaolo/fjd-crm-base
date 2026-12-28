@@ -129,3 +129,5 @@ body.pres header,body.pres #barra{display:none}body.pres{font-size:15px}body.pre
 @media(min-width:760px){nav{flex:0 1 560px}}
 .fuoco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fc{border-color:#FFAD00}.call .carta .b.st,.call .fc .b.st{min-height:24px;padding:0 5px;border-color:transparent;background:none}body.pres .call h3{font-size:16px}
 @media(max-width:760px){.fuoco{grid-template-columns:1fr}}
+#ritmo{grid-template-columns:repeat(3,minmax(0,1fr))}#ritmo .riga{gap:6px}#ritmo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:760px){#ritmo{max-width:480px;gap:12px;font-size:12px}#ritmo b{font-size:13px}nav{flex:0 1 520px}}

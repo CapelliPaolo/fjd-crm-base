@@ -1,11 +1,11 @@
-import * as B from "./base.js?v=12281145";
-import * as G from "./regole.js?v=12281145";
-import * as P from "./report.js?v=12281145";
-import * as Sc from "./schede.js?v=12281145";
-import * as K from "./calcoli.js?v=12281145";
-import * as Ve from "./vendite.js?v=12281145";
-import * as Se from "./settimana.js?v=12281145";
-import * as Ca from "./call.js?v=12281145";
+import * as B from "./base.js?v=12282110";
+import * as G from "./regole.js?v=12282110";
+import * as P from "./report.js?v=12282110";
+import * as Sc from "./schede.js?v=12282110";
+import * as K from "./calcoli.js?v=12282110";
+import * as Ve from "./vendite.js?v=12282110";
+import * as Se from "./settimana.js?v=12282110";
+import * as Ca from "./call.js?v=12282110";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
@@ -28,7 +28,7 @@ function testata(p) {
   $("data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
   document.querySelectorAll("#schede button").forEach(b => b.dataset.v === (V === "scheda" || V === "nuova" ? "aziende" : V) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const n = G.REGOLE.nuoviAlGiorno, rt = p.richFatti + p.richiami.length, bar = (t, a, b) => h("div", null, h("div", { class: "riga" }, h("span", null, t), h("b", null, a + " di " + b)), h("div", { class: "prog" }, h("i", { style: "width:" + (b ? Math.min(100, a / b * 100) : 100) + "%" })));
-  $("ritmo").replaceChildren(bar("Nuovi", p.nuoviOggi, n), bar("Richiami", p.richFatti, rt));
+  $("ritmo").replaceChildren(bar("Dealer", p.dealerOggi, G.REGOLE.dealerAlGiorno), bar("Clienti", p.clientiOggi, n - G.REGOLE.dealerAlGiorno), bar("Richiami", p.richFatti, rt));
   const x = $("barra"); x.hidden = false; x.className = B.live ? "attiva" : ""; x.textContent = B.live ? "Attiva: salva in Interazioni" : "MODALITÀ PROVA: nulla viene salvato nella Base" + (B.simulate ? " · modifiche solo qui: " + B.simulate : "");
 }
 function recapiti(a) {
@@ -45,8 +45,7 @@ const luogo = a => [a.Comune, a.Provincia && "(" + a.Provincia + ")", a.Regione]
 // ---------- Oggi ----------
 function coda(p) {
   const l = p.richiami.map(r => ({ r, a: az(r["ID azienda"]), t: r["Ora inizio"] ? r.Tipo + " alle " + r["Ora inizio"] : r.Tipo === "Email" ? "Email" : "Richiamo" }));
-  const n = Math.max(0, G.REGOLE.nuoviAlGiorno + extra - p.nuoviOggi);
-  return l.concat(p.nuovi.slice(0, n).map(x => ({ a: x.a, n: x.n, t: x.senza ? "Recapito da trovare" : x.n ? "Tentativo " + (x.n + 1) : "Contatto nuovo" })));
+  return l.concat(G.daContattare(p, extra).map(x => ({ a: x.a, n: x.n, t: (G.eDealer(x.a) ? "Dealer" : "Cliente finale") + " · " + (x.senza ? "recapito da trovare" : x.n ? "tentativo " + (x.n + 1) : "contatto nuovo") })));
 }
 let ultimaReg = null;
 function vOggi(p) {
@@ -201,9 +200,9 @@ function vGiornata(p) {
   const gi = h("input", { type: "date", value: iso(R.g) }); gi.addEventListener("change", () => { if (pd(gi.value)) { R = { g: pd(gi.value), ...P.daily(pd(gi.value), 0) }; disegna(); } });
   const campi = P.CAMPI.map(([k, t, l]) => { const e = T[k] = l ? h("textarea", { rows: Math.min(9, String(R.v[k]).split("\n").length + 2), value: R.v[k] }) : h("input", { value: R.v[k] }); e.addEventListener("input", () => R.v[k] = e.value); const cp = btn("Copia", "", ev => copia(e.value, ev.target)); e.setAttribute("aria-label", t); return l ? h("div", { class: "sez" }, h("div", { class: "riga c" }, h("b", null, t), cp), e) : h("div", { class: "breve" }, h("b", null, t.replace(" (USD)", " $")), e, cp); });
   const inv = P.inviato(R.g);
-  return [h("div", { style: "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px" }, num(p.nuoviOggi + " di " + G.REGOLE.nuoviAlGiorno, "contatti nuovi"), num(p.richFatti + " di " + (p.richFatti + p.richiami.length), "richiami"), num(String(imp), "impegni ottenuti")),
+  return [h("div", { style: "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px" }, num(p.nuoviOggi + " di " + G.REGOLE.nuoviAlGiorno, "contatti nuovi: " + p.dealerOggi + " dealer, " + p.clientiOggi + (p.clientiOggi === 1 ? " cliente" : " clienti")), num(p.richFatti + " di " + (p.richFatti + p.richiami.length), "richiami"), num(String(imp), "impegni ottenuti")),
   p.richiami.length ? h("section", { class: "sez" }, h("h2", null, "Rimasti da fare"), h("div", { class: "lista" }, p.richiami.map(r => h("div", null, h("span", null, h("b", null, nome(r)), h("br"), r.Tipo + (pulisci(r.Obiettivo) ? ": " + pulisci(r.Obiettivo).slice(0, 80) : "")), btn("A domani", "", e => lavora(e.target, async () => { await B.set("Interazioni", r, { Data: iso(dom) }); disegna(); })))))) : null,
-  h("section", { class: "card" }, h("h2", null, "Prossimo giorno di lavoro"), h("div", null, dom.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + ": " + rd + (rd === 1 ? " cosa" : " cose") + " in agenda e " + G.REGOLE.nuoviAlGiorno + " contatti nuovi.")),
+  h("section", { class: "card" }, h("h2", null, "Prossimo giorno di lavoro"), h("div", null, dom.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + ": " + rd + (rd === 1 ? " cosa" : " cose") + " in agenda e " + G.REGOLE.nuoviAlGiorno + " contatti nuovi: " + G.REGOLE.dealerAlGiorno + " dealer e " + (G.REGOLE.nuoviAlGiorno - G.REGOLE.dealerAlGiorno) + " clienti finali.")),
   h("section", { class: "card giallo" }, h("h2", null, "Daily report FJD"), h("div", null, inv ? "Già segnato come inviato." : "Da inviare in Lark entro le 06:30 del giorno dopo."), campo("Giorno del report", gi), h("p", { class: "nota" }, "Da controllare: " + ck.join(" · ") + ".")),
   col(1, h("section", { class: "card" }, campi.slice(0, 9))), col(2, h("section", { class: "card" }, campi.slice(9))), h("div", { class: "fine" }, h("div", { class: "due" }, btn("Copia tutto", "", e => copia(P.CAMPI.map(c => c[1] + "\n" + R.v[c[0]]).join("\n\n"), e.target)), btn("Ricalcola", "", () => { R = null; disegna(); })),
     btn("Segna come inviato", "n", e => lavora(e.target, async () => { const n = P.CAMPI.map(c => c[1]), o = { "Data invio": it(iso(new Date())), "Giorno del report": it(iso(R.g)), "Cambio EUR→USD": String(R.rate || "").replace(".", ",") }; n.forEach((c, i) => o[c] = R.v[P.CAMPI[i][0]]); if (inv) await B.set("Daily inviati", inv, o); else await B.add("Daily inviati", o); dico("Daily segnato come inviato"); disegna(); })))];
