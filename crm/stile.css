@@ -127,3 +127,5 @@ main.n1:has(.call){max-width:1500px}.call{display:grid;gap:10px;min-width:0}.wb{
 body.pres header,body.pres #barra{display:none}body.pres{font-size:15px}body.pres .call .nota,body.pres .nx,body.pres .carta,body.pres .tab{font-size:14px}body.pres .call h2{font-size:17px}body.pres .call .kol h3{font-size:15px}body.pres .num>b{font-size:27px}body.pres .eta{font-size:12.5px}
 @media(max-width:900px){.numeri{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.temi{grid-template-columns:1fr}.numeri{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:760px){nav{flex:0 1 560px}}
+.fuoco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fc{border-color:#FFAD00}.call .carta .b.st,.call .fc .b.st{min-height:24px;padding:0 5px;border-color:transparent;background:none}body.pres .call h3{font-size:16px}
+@media(max-width:760px){.fuoco{grid-template-columns:1fr}}

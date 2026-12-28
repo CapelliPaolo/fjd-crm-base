@@ -1,9 +1,9 @@
 // Pipeline (opportunità) e nuova azienda.
 // Vista principale: lista per scadenza del prossimo passo, con la striscia «Da sistemare»; il Kanban è solo una vista.
-import * as B from "./base.js?v=12281030";
-import * as G from "./regole.js?v=12281030";
-import * as K from "./calcoli.js?v=12281030";
-import { PROB } from "./report.js?v=12281030";
+import * as B from "./base.js?v=12281145";
+import * as G from "./regole.js?v=12281145";
+import * as K from "./calcoli.js?v=12281145";
+import { PROB } from "./report.js?v=12281145";
 const { M, iso, pd, num } = B, Q = ["Ruolo", "Problema", "Soluzione attuale", "Capacità assistenza", "Decisore", "Budget e modalità", "Tempi"];
 export const CF = "Data cambio fase";
 export function crea(u) {
@@ -17,10 +17,11 @@ export function crea(u) {
   const gg = d => Math.round((G.oggi() - d) / 864e5), dIso = s => { const d = pd(s); return d ? iso(d) : ""; };
   const ferma = o => { const d = pd(o["Data prossima azione"]); return !d ? "nessun prossimo passo" : d < G.oggi() ? "prossimo passo scaduto il " + it(o["Data prossima azione"]) : ""; };
   const inFase = o => { const d = pd(o[CF]); return d ? Math.max(0, gg(d)) : null; };
-  const FIX = [["valore", "Valore mancante", o => !K.val(o), "r"], ["chiusura", "Chiusura prevista mancante", o => !pd(o["Chiusura prevista"]), "y"],
+  const conOfferta = o => /^(Offerta|Negoziazione)$/.test(o.Fase), eDealer = a => /Dealer|Distributore/i.test(a.Ruolo || "") || /^(Dealer territoriali|Distributori nazionali)$/.test(a.Vista || "");
+  const FIX = [["valore", "Offerta senza valore", o => conOfferta(o) && !K.val(o), "r"], ["dealer", "Dealer da indicare", o => !o["ID dealer"] && !eDealer(az(o["ID azienda"])), "y"], ["chiusura", "Chiusura prevista mancante", o => !pd(o["Chiusura prevista"]), "y"],
     ["passo", "Prossimo passo scaduto o assente", o => !!ferma(o), "r"], ["ferme", "Ferme in fase da più di 30 gg", o => (inFase(o) ?? 0) > 30, "k"],
     ["qualifica", "Qualifica incompleta", o => !/^Qualificato/.test(o.Qualifica || ""), "k"]];
-  const riga = o => { const f = K.aperta(o) && mia(o) && ferma(o); return h("div", null, h("span", null, h("b", null, nome(o)), h("br"), [pn(o["Prodotto principale"]), K.val(o) ? eur(K.val(o)) : "valore da stimare", !K.aperta(o) && o.Fase, !mia(o) && "segue " + o.Responsabile].filter(Boolean).join(" · "), h("br"), h("span", { class: "nota" }, f ? h("b", { style: "color:#8A1C1C" }, f) : o["Prossima azione"] ? [it(o["Data prossima azione"]), o["Prossima azione"]].filter(Boolean).join(": ") : "")), btn("Apri", "", () => apri(o))); };
+  const riga = o => { const f = K.aperta(o) && mia(o) && ferma(o); return h("div", null, h("span", null, h("b", null, nome(o)), h("br"), [pn(o["Prodotto principale"]), K.val(o) ? eur(K.val(o)) : "nessun preventivo", !K.aperta(o) && o.Fase, !mia(o) && "segue " + o.Responsabile].filter(Boolean).join(" · "), h("br"), h("span", { class: "nota" }, f ? h("b", { style: "color:#8A1C1C" }, f) : o["Prossima azione"] ? [it(o["Data prossima azione"]), o["Prossima azione"]].filter(Boolean).join(": ") : "")), btn("Apri", "", () => apri(o))); };
   function apri(o, a) {
     const n = { Fase: "Qualificata", Canale: "Diretto", "Quantità": 1, "ID azienda": a ? a["ID azienda"] : "", Segnalatore: a ? a.Segnalatore || "" : "", "Prodotto principale": "", Contatto: a ? (M.Contatti.find(c => c["ID azienda"] === a["ID azienda"] && c.Nome) || {}).Nome || "" : "", Email: a ? a.Email || "" : "", Telefono: a ? a.Telefono || "" : "" };
     F = { o: o || null, d: o ? { ...o } : n, agenda: null }; if (F.d["Valore (€)"] === 0) F.d["Valore (€)"] = ""; fx = null; FX = null; u.vai("pipeline");
@@ -39,7 +40,7 @@ export function crea(u) {
   }
   const inFaseSel = o => { const l = K.FASI.includes(o.Fase) ? K.FASI : ["", ...K.FASI], e = sel(l, o.Fase || ""); e.className = "in"; e.setAttribute("aria-label", "Fase " + nome(o));
     e.addEventListener("change", () => /^(Vinta|Persa)$/.test(e.value) ? apriCon(o, e.value) : salvaIn(e, o, { Fase: e.value })); return e; };
-  const inVal = o => { const e = h("input", { type: "number", min: 0, step: 100, value: K.val(o) || "", placeholder: "+ stima", class: "in" + (K.val(o) ? "" : " manca"), "aria-label": "Valore " + nome(o) });
+  const inVal = o => { const e = h("input", { type: "number", min: 0, step: 100, value: K.val(o) || "", placeholder: "+ stima", class: "in" + (K.val(o) || !conOfferta(o) ? "" : " manca"), "aria-label": "Valore " + nome(o) });
     e.addEventListener("change", () => salvaIn(e, o, { "Valore (€)": e.value })); return e; };
   const inChiude = o => { const e = h("input", { type: "date", value: dIso(o["Chiusura prevista"]), class: "in" + (pd(o["Chiusura prevista"]) ? "" : " manca"), "aria-label": "Chiusura prevista " + nome(o) });
     e.addEventListener("change", () => salvaIn(e, o, { "Chiusura prevista": e.value })); return e; };
@@ -87,7 +88,7 @@ export function crea(u) {
   // ---------- Kanban (solo vista e cambio fase) ----------
   function kanban(A, V) {
     const carta = o => h("button", { type: "button", class: "carta", draggable: o.Fase !== "Vinta", on: { click: () => apri(o), dragstart: e => e.dataTransfer.setData("text/plain", o._id) } },
-      h("b", null, nome(o)), h("span", { class: "nota" }, [pn(o["Prodotto principale"]), K.val(o) ? eur(K.val(o)) : "€ —"].filter(Boolean).join(" · ")),
+      h("b", null, nome(o)), h("span", { class: "nota" }, [pn(o["Prodotto principale"]), K.val(o) ? eur(K.val(o)) : "nessun preventivo"].filter(Boolean).join(" · ")),
       o["Prossima azione"] ? h("span", null, h("b", { class: "data" + (ferma(o) ? " rossa" : "") }, it(o["Data prossima azione"])), " ", o["Prossima azione"]) : h("span", { class: "rosso" }, "nessun prossimo passo"));
     return h("div", { class: "kanban" }, K.FASI.filter(f => f !== "Persa").map(f => {
       const l = f === "Vinta" ? V : A.filter(o => o.Fase === f), tot = l.reduce((t, o) => t + K.val(o), 0);

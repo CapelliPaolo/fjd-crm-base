@@ -1,11 +1,11 @@
-import * as B from "./base.js?v=12281030";
-import * as G from "./regole.js?v=12281030";
-import * as P from "./report.js?v=12281030";
-import * as Sc from "./schede.js?v=12281030";
-import * as K from "./calcoli.js?v=12281030";
-import * as Ve from "./vendite.js?v=12281030";
-import * as Se from "./settimana.js?v=12281030";
-import * as Ca from "./call.js?v=12281030";
+import * as B from "./base.js?v=12281145";
+import * as G from "./regole.js?v=12281145";
+import * as P from "./report.js?v=12281145";
+import * as Sc from "./schede.js?v=12281145";
+import * as K from "./calcoli.js?v=12281145";
+import * as Ve from "./vendite.js?v=12281145";
+import * as Se from "./settimana.js?v=12281145";
+import * as Ca from "./call.js?v=12281145";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
@@ -217,7 +217,7 @@ function impagina(l) { const m = $("vista"), c = [], top = {}; m.querySelectorAl
 // Pagina lasciata aperta: rilegge i dati solo quando non c'è un modulo in compilazione.
 async function aggiorna() { if (V !== "oggi" || document.hidden || !B.live) return; letto = Date.now(); try { for (const t of ["Interazioni", "Opportunità", "Daily inviati", "Report inviati"]) await B.fresh(t); if (V === "oggi") disegna(); } catch (e) { console.warn(e); } }
 // Weekly call: apre subito con i dati in memoria e li rilegge dalla Base.
-async function rileggi() { if (!B.live) return; try { for (const t of ["Interazioni", "Opportunità", "Aziende", "Temi Kea"]) await B.fresh(t); if (V === "call") disegna(); } catch (e) { console.warn(e); } }
+async function rileggi() { if (!B.live) return; try { for (const t of ["Interazioni", "Opportunità", "Aziende", "Temi Kea", "Parametri"]) await B.fresh(t); if (V === "call") disegna(); } catch (e) { console.warn(e); } }
 function creaPagina() { document.querySelector("header").hidden = true; $("barra").hidden = true; $("vista").replaceChildren(h("section", { class: "card" }, h("h3", null, "CRM quotidiano"), h("div", null, "Collegato alla Base. Aggiungilo alla pagina per usarlo dalla barra a sinistra."), btn("Aggiungi alla pagina", "p", e => lavora(e.target, async () => { await B.aggiungiPagina(); })))); }
 function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, call: CA.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; impagina(f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
 document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); if (b.dataset.v === "call") { CA.azzera(); rileggi(); } scheda = null; vai(b.dataset.v); }));
