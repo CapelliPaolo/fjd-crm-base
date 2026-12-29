@@ -1,7 +1,7 @@
 // Scheda incontro unica: vale per qualsiasi incontro, passato o da preparare.
 // I problemi non risolti di un'azienda si riportano da soli nella scheda successiva.
-import * as B from "./base.js?v=12291015";
-import * as G from "./regole.js?v=12291015";
+import * as B from "./base.js?v=12291100";
+import * as G from "./regole.js?v=12291100";
 const { M, iso, pd } = B;
 export const INCONTRI = ["Incontro", "Sopralluogo", "Visita dealer", "Visita utilizzatore", "Visita cliente", "Video call", "Call di qualifica", "Call / video", "Consegna", "Avviamento macchine", "Assistenza in campo", "Fiera / evento", "Riunione FJD", "Riunione interna FJD", "Formazione / onboarding", "Formazione dealer"];
 export const incontro = r => INCONTRI.includes(r.Tipo) && r.Registro !== "Demo";
@@ -33,7 +33,7 @@ export function tuttiProblemi() {
 }
 
 export function crea(U) {
-  const { h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna, vai, nuovaAtt, pulisci, foglio, nomi } = U; let F = null;
+  const { h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna, vai, nuovaAtt, pulisci, foglio, nomi, carta: CF } = U; let F = null;
   const PRE = "fjdcrm-scheda-", chiave = f => f.k0 || PRE + (f.id || f.rif || f.az), oggi = () => iso(new Date());
   const tieni = () => { F.sporco = true; try { localStorage.setItem(chiave(F), JSON.stringify(F)); } catch (e) { } }, butta = k => { try { localStorage.removeItem(k); } catch (e) { } };
   function bozze() { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE)) { const f = js(localStorage.getItem(k), null); if (f && f.az) o.push({ k, f }); } } } catch (e) { } return o; }
@@ -111,13 +111,13 @@ export function crea(U) {
     foglio("Scheda incontro", cli => {
       const par = (t, x) => String(x || "").trim() ? [h("h4", null, t), h("p", null, x)] : [], riga = (k, v) => v ? h("tr", null, h("th", null, k), h("td", null, v)) : null, tab = (te, ri) => h("div", { class: "scorri" }, h("table", { class: "griglia" }, h("thead", null, h("tr", null, te.map(x => h("th", { scope: "col" }, x)))), h("tbody", null, ri.map(x => h("tr", null, x.map(y => h("td", /^\d\d\/\d\d\/\d{4}$/.test(y) ? { class: "dt" } : null, y || "–")))))));
       const da = f.dati.filter(d => String(d.v).trim() && !(cli && d.i)), pr = f.prob.filter(p => p.t.trim()), ac = f.azioni.filter(x => x.cosa.trim()), chi = c => c === "Noi" ? "FJDynamics Italia" : c === "FJD sede" ? "FJDynamics" : c || "";
-      return [h("div", { class: "nota" }, "FJDynamics Italia · Sport & Landscape"), h("h3", null, "Scheda incontro"), h("table", null, h("tbody", null, riga("Azienda", [a.Azienda, luogo(a)].filter(Boolean).join(", ")), riga("Tipo", f.tipo), riga("Data", it(f.data) + (f.ora ? ", ore " + f.ora : "")), riga("Presenti", f.chi), riga("Luogo", f.luogo), !cli && riga("Riferimento", [f.prova ? "" : f.id, f.rif].filter(Boolean).join(" · ")))),
-        par(fut ? "Obiettivo" : "Scopo dell'incontro", f.scopo), par(fut ? "Cosa sappiamo già" : "Fatti emersi", f.fatti),
+      return [CF.testa({ tipo: "Scheda incontro", azienda: a.Azienda, sotto: luogo(a), fatti: [["Data", it(f.data) + (f.ora ? ", ore " + f.ora : "")], ["Tipo", f.tipo], ["Presenti", f.chi], ["Luogo", f.luogo], !cli && ["Riferimento", [f.prova ? "" : f.id, f.rif].filter(Boolean).join(" · ")]] }), h("div", { class: "corpo" }, [
+        par(fut ? "Obiettivo" : "Scopo dell'incontro", f.scopo), CF.evid(fut ? "Cosa sappiamo già" : "Fatti emersi", f.fatti),
         pr.length ? [h("h4", null, "Problemi ed esigenze"), pr.map((p, i) => h("div", { class: "voce" }, h("b", null, (i + 1) + ". " + p.t), h("span", { class: "stato" }, p.st), p.i && h("div", null, "Effetto: " + p.i), p.s && h("div", null, "Soluzione: " + p.s), (p.chi || p.entro) && h("div", null, [p.chi && "Se ne occupa: " + chi(p.chi), p.entro && "entro il " + it(p.entro)].filter(Boolean).join(", "))))] : [],
         da.length ? [h("h4", null, "Dati rilevati"), h("table", null, h("tbody", null, da.map(d => riga(d.k || "Altro", d.v))))] : [], par("Accordi e decisioni", f.dec),
         ac.length ? [h("h4", null, "Azioni"), tab(["Chi", "Cosa", "Entro"], ac.map(x => [chi(x.chi), x.cosa, it(x.entro)]))] : [],
         !cli && r ? [par("Qualifica", js(r["Qualifica (dati)"], []).filter(x => x.nota || x.stato !== "Da chiedere").map(x => "• " + x.criterio + ": " + [x.stato, x.nota].filter(Boolean).join(", ")).join("\n")), par("Domande e risposte", js(r["Domande e risposte (dati)"], []).map(x => "• " + (x.d || x) + (x.r ? " → " + x.r : "")).join("\n")), par("Obiezioni", js(r["Obiezioni (dati)"], []).filter(x => x.e || x.n).map(x => "• " + x.o + (x.n ? " → " + x.n : "")).join("\n"))].flat() : [],
-        !cli ? par("Considerazioni", f.cons) : [], cli ? h("p", { style: "margin-top:22px" }, "Paolo Capelli\nCountry Manager FJDynamics Italia") : null].flat(2);
+        !cli ? CF.interno("Considerazioni", f.cons) : [], cli ? CF.firma() : null].flat(2).filter(Boolean))].flat();
     }, "Rileggi prima di inviarla: controlla fatti, problemi e azioni. Restano fuori le considerazioni e i dati segnati «Solo interno». Puoi correggere il testo qui.");
   }
   return { vista, apri, report, bozze, butta, riprendi: b => { F = sana(b.f); F.k0 = b.k; vai("scheda"); }, az: () => F && F.az };

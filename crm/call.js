@@ -1,8 +1,8 @@
 // Weekly call: pagina in inglese da condividere con FJD. Legge i dati già presenti; l'unica scrittura è la stella «Weekly call».
-import * as B from "./base.js?v=12291015";
-import * as G from "./regole.js?v=12291015";
-import * as K from "./calcoli.js?v=12291015";
-import { TI, ES, PROB } from "./report.js?v=12291015";
+import * as B from "./base.js?v=12291100";
+import * as G from "./regole.js?v=12291100";
+import * as K from "./calcoli.js?v=12291100";
+import { TI, ES, PROB } from "./report.js?v=12291100";
 const { M, iso, pd } = B, piu = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), GG = 864e5;
 const FA = { Lead: "Lead", Qualificata: "Qualified", Sopralluogo: "Site survey", Demo: "Demo", Offerta: "Quote", Negoziazione: "Negotiation" };
 const DC = [["Contacted", /^(Contattato|Verificato)$/], ["Interested", /^Interessato$/], ["Demo to plan", /^Demo da pianificare$/], ["Negotiation", /^In trattativa$/], ["Signed", /^Firmato/]];

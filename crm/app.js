@@ -1,11 +1,12 @@
-import * as B from "./base.js?v=12291015";
-import * as G from "./regole.js?v=12291015";
-import * as P from "./report.js?v=12291015";
-import * as Sc from "./schede.js?v=12291015";
-import * as K from "./calcoli.js?v=12291015";
-import * as Ve from "./vendite.js?v=12291015";
-import * as Se from "./settimana.js?v=12291015";
-import * as Ca from "./call.js?v=12291015";
+import * as B from "./base.js?v=12291100";
+import * as G from "./regole.js?v=12291100";
+import * as P from "./report.js?v=12291100";
+import * as Sc from "./schede.js?v=12291100";
+import * as K from "./calcoli.js?v=12291100";
+import * as Ve from "./vendite.js?v=12291100";
+import * as Se from "./settimana.js?v=12291100";
+import * as Ca from "./call.js?v=12291100";
+import * as Cf from "./carta.js?v=12291100";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
@@ -153,17 +154,19 @@ function foglio(titolo, costruisci, avviso) {
 }
 function apriReport(r) {
   const passi = M.Interazioni.filter(x => new RegExp("(^|\\n)Da " + r.ID + "($|\\n)").test(x.Note || "")), rd = M["Richieste demo"].filter(x => x.Origine === r.ID), a = az(r["ID azienda"]);
-  foglio("Report attività", cli => { const par = (t, x) => x ? [h("h4", null, t), h("p", null, x)] : [], riga = (k, v) => v ? h("tr", null, h("th", null, k), h("td", null, v)) : null, cons = P.consid(r), note = String(r.Note || "").split("\n").filter(x => !/^Da [A-Z]+-\d+$/.test(x)).join("\n");
-    return [h("div", { class: "nota" }, "FJDynamics Italia · Sport & Landscape"), h("h3", null, "Report " + (r.Tipo || "attività").toLowerCase()), h("table", null, h("tbody", null, riga("Azienda", [a.Azienda, luogo(a)].filter(Boolean).join(", ")), riga("Data", it(r.Data) + (r["Ora inizio"] ? ", ore " + r["Ora inizio"] : "")), riga("Con chi", r.Contatto), !cli && riga("Riferimento", r.ID), !cli && riga("Esito", r.Esito), !cli && r["Durata (h)"] ? riga("Durata", String(r["Durata (h)"]).replace(".", ",") + " h") : null)),
-      par("Obiettivo", pulisci(r.Obiettivo)), par("Cosa è emerso", r.Risultato), !cli && !cons ? par("Note", note) : null, !cli && cons ? par("Considerazioni e classificazione", note.replace(/^Considerations: /m, "")) : null,
-      par("Prossimi passi", passi.map(x => it(x.Data) + (x["Ora inizio"] ? ", ore " + x["Ora inizio"] : "") + ": " + x.Tipo + (!cli && pulisci(x.Obiettivo) ? ", " + pulisci(x.Obiettivo) : "")).join("\n")), par("Demo richiesta", rd.map(x => String(x.Prodotti).replace(/ \(RM21 Pro\)/g, "")).join("\n")), cli ? h("p", { style: "margin-top:22px" }, "Paolo Capelli\nCountry Manager FJDynamics Italia") : null]; },
+  foglio("Report attività", cli => { const cons = P.consid(r), note = String(r.Note || "").split("\n").filter(x => !/^Da [A-Z]+-\d+$/.test(x)).join("\n"), dur = r["Durata (h)"] ? Math.round(+String(r["Durata (h)"]).replace(",", ".") * 60) : 0;
+    return [CF.testa({ tipo: "Report " + (r.Tipo || "attività").toLowerCase().replace("linkedin", "LinkedIn"), azienda: a.Azienda, sotto: luogo(a), fatti: [["Data", it(r.Data) + (r["Ora inizio"] ? ", ore " + r["Ora inizio"] : "")], ["Con chi", r.Contatto], !cli && ["Esito", r.Esito], !cli && dur && ["Durata", dur < 60 ? dur + " min" : String(Math.round(dur / 6) / 10).replace(".", ",") + " h"], !cli && ["Riferimento", r.ID]] }),
+      h("div", { class: "corpo" }, [CF.sez("Obiettivo", pulisci(r.Obiettivo)), CF.evid("Cosa è emerso", r.Risultato), CF.sez("Demo richiesta", rd.map(x => String(x.Prodotti).replace(/ \(RM21 Pro\)/g, "")).join("\n")),
+        CF.passi("Prossimi passi", passi.map(x => ({ d: x.Data, ora: x["Ora inizio"], t: x.Tipo, s: cli ? "" : pulisci(x.Obiettivo) }))),
+        !cli ? CF.interno(cons ? "Considerazioni" : "Note", note.replace(/^Considerations: /m, "")) : [], cli ? CF.firma() : null].flat())]; },
     "Rileggi prima di inviarlo: nelle attività registrate con l'app precedente i fatti possono contenere anche tue valutazioni. Puoi correggere il testo qui.");
 }
 const copia = async (t, b) => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = h("textarea", { value: t }); document.body.append(x); x.select(); document.execCommand("copy"); x.remove(); } const o = b.textContent; b.textContent = "Copiato"; setTimeout(() => b.textContent = o, 1500); };
+const CF = Cf.crea({ h, it, pd });
 const VE = Ve.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, cercaAz, vai, nuovaAtt, disegna: () => disegna(), apriAz: id => apriAz(id) });
 const SE = Se.crea({ h, btn, col, campo, sel, it, dico, lavora, copia, disegna: () => disegna() });
 const CA = Ca.crea({ h, btn, az, dico, lavora, disegna: () => disegna(), su: () => { const c = document.querySelector("#vista .col"); if (c) c.scrollTop = 0; scrollTo(0, 0); }, apriOpp: o => VE.apri(o) });
-const SCH = Sc.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna: () => disegna(), vai, nuovaAtt, pulisci, foglio, nomi: a => recapiti(a).nomi, azienda: id => apriAz(id) });
+const SCH = Sc.crea({ h, btn, col, campo, sel, az, luogo, it, dico, lavora, disegna: () => disegna(), vai, nuovaAtt, pulisci, foglio, carta: CF, nomi: a => recapiti(a).nomi, azienda: id => apriAz(id) });
 function apriAz(id) { scheda = id; ctx = null; V = "aziende"; disegna(); scrollTo(0, 0); }
 const chi = p => p.chi === "Noi" ? "noi" : (p.chi || "").toLowerCase();
 const rigaProblema = (p, n) => h("div", null, h("span", null, n && [h("b", null, az(p.az).Azienda), h("br")], p.t, h("br"), h("span", { class: "nota" }, [p.st, chi(p) && "se ne occupa: " + chi(p), p.entro && "entro il " + it(p.entro) + (pd(p.entro) < G.oggi() ? " (scaduto)" : "")].filter(Boolean).join(" · "))), n && btn("Apri", "", () => apriAz(p.az)));
