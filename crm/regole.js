@@ -1,5 +1,5 @@
 // Ritmo di prospezione: tutte le regole stanno qui.
-import { pd, iso } from "./base.js?v=12291100";
+import { pd, iso } from "./base.js?v=12291110";
 export const REGOLE = { nuoviAlGiorno: 10, dealerAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 5 };
 export const TIPI = ["Telefonata", "Email", "LinkedIn", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Demo / prova", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
 export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
@@ -89,5 +89,13 @@ export function proposta(esito, tipo, vuoti) {
   if (esito === "Interessato") return { tipo: "Video call", data: iso(piuLav(t, 5)), testo: "In-depth discussion", perche: "Entro una settimana. Con l'ora indicata diventa un appuntamento." };
   if (esito === "Più avanti") return { tipo: li ? "LinkedIn" : "Telefonata", data: iso(piuSett(t, REGOLE.piuAvantiSettimane)), testo: "Follow-up", perche: "Dopo " + REGOLE.piuAvantiSettimane + " settimane, se il cliente non indica una data." };
   return { pausa: true, perche: "L'azienda va in pausa ed esce dalla lista quotidiana." };
+}
+// Primo contatto con interesse: si propone anche l'email con la brochure per il giorno lavorativo dopo.
+// Non torna se con l'azienda c'è già stato un contatto vero o se la brochure è già in agenda o già inviata.
+export function brochure(M, id, tranne) {
+  const l = M.Interazioni.filter(r => r["ID azienda"] === id && r.ID !== tranne && r.Stato !== "Annullata");
+  if (l.some(r => /brochure/i.test((r.Obiettivo || "") + " " + (r.Risultato || "")))) return null;
+  if (l.some(r => r.Stato === "Fatta" && !nonRisp(r) && !/^(Email inviata|Messaggio LinkedIn inviato)/i.test(r.Risultato || ""))) return null;
+  return { tipo: "Email", data: iso(piuLav(oggi(), 1)), ora: "", testo: "Send the brochure" };
 }
 export const ESITO = { "Non risponde": "", "Email inviata": "", "Messaggio LinkedIn inviato": "", "Interessato": "Impegno ottenuto", "Più avanti": "Impegno parziale", "Non interessato": "Nessun impegno" };

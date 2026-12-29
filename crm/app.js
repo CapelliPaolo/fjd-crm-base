@@ -1,12 +1,12 @@
-import * as B from "./base.js?v=12291100";
-import * as G from "./regole.js?v=12291100";
-import * as P from "./report.js?v=12291100";
-import * as Sc from "./schede.js?v=12291100";
-import * as K from "./calcoli.js?v=12291100";
-import * as Ve from "./vendite.js?v=12291100";
-import * as Se from "./settimana.js?v=12291100";
-import * as Ca from "./call.js?v=12291100";
-import * as Cf from "./carta.js?v=12291100";
+import * as B from "./base.js?v=12291110";
+import * as G from "./regole.js?v=12291110";
+import * as P from "./report.js?v=12291110";
+import * as Sc from "./schede.js?v=12291110";
+import * as K from "./calcoli.js?v=12291110";
+import * as Ve from "./vendite.js?v=12291110";
+import * as Se from "./settimana.js?v=12291110";
+import * as Ca from "./call.js?v=12291110";
+import * as Cf from "./carta.js?v=12291110";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
@@ -41,7 +41,7 @@ function recapiti(a) {
 }
 const righeRec = a => { const r = recapiti(a); return [r.chi.length ? h("div", null, r.chi.join(" · ")) : null,
   r.tel.length || r.mail.length ? h("div", { class: "azioni" }, r.tel.map(t => h("a", { class: "b", href: "tel:" + t.replace(/[^\d+]/g, "") }, t)), r.mail.map(m => h("a", { class: "b", href: "mailto:" + m, target: "_blank" }, m))) : h("p", { class: "nota" }, "Nessun recapito: cercalo sul sito e aggiungilo con «Modifica dati» dalla scheda azienda.")]; };
-const luogo = a => [a.Comune, a.Provincia && "(" + a.Provincia + ")", a.Regione].filter(Boolean).join(" ");
+const luogo = a => [a.Comune, a.Provincia && !/\([A-Z]{2}\)\s*$/.test(a.Comune || "") && "(" + a.Provincia + ")", a.Regione].filter(Boolean).join(" ");
 
 // ---------- Oggi ----------
 function coda(p) {
@@ -94,7 +94,8 @@ function vRegistra(p) {
   const primo = t => t === "Email" ? ["Email inviata"] : t === "LinkedIn" ? ["Messaggio LinkedIn inviato", "Non risponde"] : ["Non risponde"], E = [...primo(D.tipo), "Interessato", "Più avanti", "Non interessato"], NE = { "Più avanti": D.tipo === "LinkedIn" ? "Risentire più avanti" : "Richiama più avanti" };
   const inp = (k, pr) => { const e = h("input", { value: D[k], ...pr }); e.addEventListener("input", () => D[k] = e.value); return e; };
   const tipo = sel(G.TIPI, D.tipo); tipo.addEventListener("change", () => { D.tipo = tipo.value; if (primo(tipo.value)[0] !== E[0]) { D.esito = ""; D.passi = null; } disegna(); });
-  const scegli = e => { D.esito = e; const x = G.proposta(e, D.tipo, vuoti); D.pausa = !!x.pausa; D.perche = x.perche; D.passi = x.pausa ? [] : [{ tipo: x.tipo, data: x.data, ora: "", testo: x.testo }]; disegna(); };
+  const scegli = e => { D.esito = e; const x = G.proposta(e, D.tipo, vuoti); D.pausa = !!x.pausa; D.perche = x.perche; D.passi = x.pausa ? [] : [{ tipo: x.tipo, data: x.data, ora: "", testo: x.testo }];
+    const br = e === "Interessato" && G.brochure(M, id, ctx.r && ctx.r.ID); if (br) { D.passi.unshift(br); D.perche = "La brochure il prossimo giorno lavorativo, poi l'approfondimento entro una settimana. Se una delle due non serve, premi «Togli»." + (rec.mail.length ? "" : " Manca l'email dell'azienda: aggiungila con «Modifica dati»."); } disegna(); };
   const passo = (s, i) => { const t = sel(G.TIPI, s.tipo), d = h("input", { type: "date", value: s.data }), o = h("input", { type: "time", value: s.ora }), x = h("input", { value: s.testo, placeholder: "Cosa fare" }); t.addEventListener("change", () => s.tipo = t.value); d.addEventListener("input", () => s.data = d.value); o.addEventListener("input", () => s.ora = o.value); x.addEventListener("input", () => s.testo = x.value);
     return h("div", { class: "passo" }, h("div", { class: "due" }, campo("Tipo", t), campo("Data", d), campo("Ora (facoltativa)", o), campo("Cosa fare", x)), h("div", null, btn("Togli", "", () => { D.passi.splice(i, 1); disegna(); }))); };
   const nt = h("textarea", { rows: 5, value: D.testo, placeholder: "Detta, scrivi o incolla il riassunto di Plaud." }); nt.addEventListener("input", () => D.testo = nt.value);
