@@ -1,13 +1,14 @@
 // Weekly call: pagina in inglese da condividere con FJD. Legge i dati già presenti; l'unica scrittura è la stella «Weekly call».
-import * as B from "./base.js?v=12282110";
-import * as G from "./regole.js?v=12282110";
-import * as K from "./calcoli.js?v=12282110";
-import { TI, ES, PROB } from "./report.js?v=12282110";
+import * as B from "./base.js?v=12291015";
+import * as G from "./regole.js?v=12291015";
+import * as K from "./calcoli.js?v=12291015";
+import { TI, ES, PROB } from "./report.js?v=12291015";
 const { M, iso, pd } = B, piu = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), GG = 864e5;
 const FA = { Lead: "Lead", Qualificata: "Qualified", Sopralluogo: "Site survey", Demo: "Demo", Offerta: "Quote", Negoziazione: "Negotiation" };
 const DC = [["Contacted", /^(Contattato|Verificato)$/], ["Interested", /^Interessato$/], ["Demo to plan", /^Demo da pianificare$/], ["Negotiation", /^In trattativa$/], ["Signed", /^Firmato/]];
 const eur = n => "€" + String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ","), t1 = s => String(s || "").replace(/\s+/g, " ").trim(), noOra = s => t1(s).replace(/^\d{1,2}:\d{2} · /, "");
 const en = s => { const d = s instanceof Date ? s : pd(s); return d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }) : ""; };
+const ris = r => t1(r.Risultato).replace(/^Email inviata/, "Email sent").replace(/^Messaggio LinkedIn inviato/, "LinkedIn message sent").replace(/^Non risponde \(tentativo (\d+) di (\d+)\)/, "No answer (attempt $1 of $2)").replace(/^Interessato$/, "Interested").replace(/^Più avanti$/, "To be contacted later").replace(/^Non interessato$/, "Not interested");
 const pn = s => String(s || "").replace(/\s*\(RM21 Pro\)/i, "").replace(/^Robot tosaerba \(modello da definire\)$/, "Robotic mower (model TBD)");
 const PF = "Dealer in primo piano (Weekly call)", focus = () => { const r = M.Parametri.find(x => x.Parametro === PF); return r ? String(r.Valore || "").split(/\s*,\s*/).filter(Boolean) : []; };
 const dealerSi = x => /Dealer|Distributore/i.test(x.Ruolo || "") || /^(Dealer territoriali|Distributori nazionali)$/.test(x.Vista || "") || Object.keys(x).some(k => /^Marchi robot rivenduti/.test(k) && x[k]);
@@ -18,7 +19,7 @@ export function crea(u) {
   const fatte = () => M.Interazioni.filter(r => r.Registro === "Attività" && r.Stato === "Fatta" && pd(r.Data));
   const dentro = s => { const d = pd(s); return !!d && d >= a && d < piu(a, 7); };
   // Ultimo contatto vero con l'azienda: niente telefonate a vuoto né email senza risposta
-  function ultimi() { const m = {}; for (const r of M.Interazioni) if (r.Stato === "Fatta" && r.Registro !== "Scheda incontro" && !G.nonRisp(r) && !/^Email inviata/i.test(r.Risultato || "") && !G.interna(r)) { const d = pd(r.Data), i = r["ID azienda"]; if (d && d <= new Date() && (!m[i] || d > m[i])) m[i] = d; } return m; }
+  function ultimi() { const m = {}; for (const r of M.Interazioni) if (r.Stato === "Fatta" && r.Registro !== "Scheda incontro" && !G.nonRisp(r) && !/^(Email inviata|Messaggio LinkedIn inviato)/i.test(r.Risultato || "") && !G.interna(r)) { const d = pd(r.Data), i = r["ID azienda"]; if (d && d <= new Date() && (!m[i] || d > m[i])) m[i] = d; } return m; }
   function prossimi() { const m = {}; for (const r of M.Interazioni) if (/^(Da fare|Da confermare|Confermata)$/.test(r.Stato) && r.Registro !== "Scheda incontro" && pd(r.Data)) { const i = r["ID azienda"]; if (!m[i] || pd(r.Data) < pd(m[i].Data)) m[i] = r; } return m; }
   const gg = d => d ? Math.max(0, Math.round((G.oggi() - d) / GG)) : null, tinta = n => n == null ? "k0" : n <= 7 ? "k1" : n <= 14 ? "k2" : n <= 30 ? "k3" : "k4";
   const eta = d => { const n = gg(d); return h("span", { class: "eta " + tinta(n) }, n == null ? "no contact logged" : n === 0 ? "today" : n + (n === 1 ? " day ago" : " days ago")); };
@@ -38,7 +39,7 @@ export function crea(u) {
   function temi(A, nx) {
     const l = A.filter(r => r["Weekly call"]).sort((x, y) => pd(y.Data) - pd(x.Data));
     if (!l.length) return h("p", { class: "nota" }, pres ? "No key topics for this week." : "No key topics yet: open block 6 and press ☆ next to the activities to discuss.");
-    return h("div", { class: "temi" }, l.map(r => { const n = nx[r["ID azienda"]], tx = t1(r["Weekly note"]) || t1(r.Risultato), p = h("p", { class: "tx", title: "Click to expand", on: { click: () => p.classList.toggle("su") } }, tx || (pres ? "" : "No result recorded for this activity."));
+    return h("div", { class: "temi" }, l.map(r => { const n = nx[r["ID azienda"]], tx = t1(r["Weekly note"]) || ris(r), p = h("p", { class: "tx", title: "Click to expand", on: { click: () => p.classList.toggle("su") } }, tx || (pres ? "" : "No result recorded for this activity."));
       return h("article", { class: "tema" }, h("div", { class: "riga" }, h("b", null, nome(r)), h("span", { class: "nota" }, en(r.Data) + " · " + (TI[r.Tipo] || r.Tipo))), r.Esito ? h("span", { class: "nota" }, "Outcome: " + (ES[r.Esito] || r.Esito)) : null, p, n ? passo(dopo(n), n.Data) : null); }));
   }
   function vendite(ul) {
@@ -63,7 +64,7 @@ export function crea(u) {
   function dealer(ul, nx) {
     const F = focus();
     const D = M.Aziende.filter(x => x.Ruolo !== "Archivio" && (F.includes(x["ID azienda"]) || dealerSi(x) && !!(x.Ruolo || x.Vista)) && DC.some(c => c[1].test(x.Stato || "")));
-    const riga = x => { const i = x["ID azienda"], n = nx[i]; return h("div", { class: "carta fissa" }, h("div", { class: "riga c" }, h("b", null, x.Azienda), stellaD(x)), h("span", { class: "nota" }, [/Distributore/.test(x.Ruolo || "") ? "National distributor" : /candidato/.test(x.Ruolo || "") ? "New candidate" : "", x.Regione && x.Regione !== "Nazionale" ? x.Regione : ""].filter(Boolean).join(" · ")), h("div", { class: "tagli" }, eta(ul[i])), n ? passo(dopo(n), n.Data) : null); };
+    const riga = x => { const i = x["ID azienda"], n = nx[i]; return h("div", { class: "carta fissa" }, h("div", { class: "riga c" }, h("b", null, x.Azienda), stellaD(x)), h("span", { class: "nota" }, [/Distributore/.test(x.Ruolo || "") ? "National distributor" : /candidato/.test(x.Ruolo || "") ? "New candidate" : "", x.Regione && x.Regione !== "Nazionale" ? x.Regione : "", G.collega(x) ? "Followed by " + G.collega(x) : ""].filter(Boolean).join(" · ")), h("div", { class: "tagli" }, eta(ul[i])), n ? passo(dopo(n), n.Data) : null); };
     return [primoPiano(F, ul, nx), h("div", { class: "bordo" }, h("div", { class: "kanban c5" }, DC.map(([t, re]) => { const l = D.filter(x => re.test(x.Stato)).sort((x, y) => (ul[y["ID azienda"]] || 0) - (ul[x["ID azienda"]] || 0) || String(x.Azienda).localeCompare(y.Azienda)), v = tutti[t] ? l : l.slice(0, 5);
       return h("section", { class: "kol", "aria-label": t }, h("h3", null, t, h("span", { class: "nota" }, " " + l.length)), v.map(riga), l.length > 5 ? btn(tutti[t] ? "Show fewer" : "Show all " + l.length, "", () => { tutti[t] = !tutti[t]; u.disegna(); }) : null); })))].filter(Boolean);
   }
@@ -71,7 +72,7 @@ export function crea(u) {
     return l.length ? h("div", null, l.sort((x, y) => (P[x["Priorità"]] ?? 3) - (P[y["Priorità"]] ?? 3)).map(r => h("div", { class: "voce" }, h("b", null, r.Tema), E[r["Priorità"]] ? h("span", { class: "stato" }, E[r["Priorità"]]) : null, r.Dettaglio ? h("div", null, t1(r.Dettaglio)) : null))) : h("p", { class: "nota" }, "Nothing needed from FJD this week."); }
   function elenco(A) {
     const stella = r => btn(r["Weekly call"] ? "★" : "☆", "st", e => lavora(e.currentTarget, async () => { const on = !r["Weekly call"]; await B.set("Interazioni", r, { "Weekly call": on ? "Sì" : "" }); dico(nome(r) + (on ? ": added to the key topics" : ": removed from the key topics") + (B.live ? "" : " (prova)")); u.disegna(); }), { "aria-pressed": String(!!r["Weekly call"]), "aria-label": "Key topic: " + nome(r), title: "Key topic for the call" });
-    const d = h("details", { open: !!ap.t }, h("summary", { class: "som" }, "Show the " + A.length + " activities"), h("div", { class: "scorri" }, h("table", { class: "tab" }, h("thead", null, h("tr", null, (pres ? [] : ["Key"]).concat("Date", "Company", "Type", "Contact", "Result").map(x => h("th", null, x)))), h("tbody", null, A.slice().sort((x, y) => pd(x.Data) - pd(y.Data)).map(r => h("tr", null, pres ? null : h("td", null, stella(r)), h("td", { class: "dt" }, en(r.Data)), h("td", null, h("b", null, nome(r))), h("td", null, TI[r.Tipo] || r.Tipo), h("td", null, r.Contatto || ""), h("td", null, t1(r.Risultato))))))));
+    const d = h("details", { open: !!ap.t }, h("summary", { class: "som" }, "Show the " + A.length + " activities"), h("div", { class: "scorri" }, h("table", { class: "tab" }, h("thead", null, h("tr", null, (pres ? [] : ["Key"]).concat("Date", "Company", "Type", "Contact", "Result").map(x => h("th", null, x)))), h("tbody", null, A.slice().sort((x, y) => pd(x.Data) - pd(y.Data)).map(r => h("tr", null, pres ? null : h("td", null, stella(r)), h("td", { class: "dt" }, en(r.Data)), h("td", null, h("b", null, nome(r))), h("td", null, TI[r.Tipo] || r.Tipo), h("td", null, r.Contatto || ""), h("td", null, ris(r))))))));
     d.addEventListener("toggle", () => ap.t = d.open); return d;
   }
   function presenta(on) { pres = on; ap = {}; const av = document.getElementById("avviso"); av.className = ""; av.textContent = ""; tutti = {}; document.body.classList.toggle("pres", on); u.disegna(); u.su(); }

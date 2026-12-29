@@ -1,7 +1,7 @@
 // Calcoli: campi automatici delle opportunità, obiettivi della proposta FJD, report settimanale e mensile, cruscotto.
-import { M, pd, iso, num, live, leggi, set, add } from "./base.js?v=12282110";
-import { mia } from "./regole.js?v=12282110";
-import { TI, ES, PROB } from "./report.js?v=12282110";
+import { M, pd, iso, num, live, leggi, set, add } from "./base.js?v=12291015";
+import { mia } from "./regole.js?v=12291015";
+import { TI, ES, PROB } from "./report.js?v=12291015";
 export const FASI = ["Lead", "Qualificata", "Sopralluogo", "Demo", "Offerta", "Negoziazione", "Vinta", "Persa"];
 const FA = { Lead: "Lead", Qualificata: "Qualified", Sopralluogo: "Site survey", Demo: "Demo", Offerta: "Quote", Negoziazione: "Negotiation" };
 const it = d => d.toLocaleDateString("it-IT"), en = d => d.toLocaleDateString("en-GB"), GG = 864e5, t1 = s => String(s || "").replace(/\s+/g, " ").trim();
@@ -85,7 +85,7 @@ export function weekly(a, campagne) {
   const n = re => A.filter(r => re.test(r.Tipo)).length, em = n(/^Email$/), cp = Number(campagne) || 0, primo = {};
   att(D).forEach(r => { const d = pd(r.Data), i = r["ID azienda"]; if (d && i && (!primo[i] || d < primo[i])) primo[i] = d; });
   const nuovi = Object.keys(primo).filter(i => dentro(primo[i], a, b) && !interno(i)), RD = D["Richieste demo"].filter(r => dentro(pd(r.Data), a, b)), DP = reg(D, "Demo").filter(r => dentro(pd(r["Data pianificazione"]), a, b));
-  const I = ["Emails: " + (em + cp) + (cp ? " (" + cp + " campaign, " + em + " one-to-one)" : ""), "Calls: " + n(/Telefonata|Call di qualifica|Video call|Call \/ video/), "Visits / meetings / demos: " + n(INC), "New companies contacted: " + nuovi.length + (nuovi.length ? " – " + nuovi.map(i => nome({ "ID azienda": i })).join(", ") : ""),
+  const I = ["Emails: " + (em + cp) + (cp ? " (" + cp + " campaign, " + em + " one-to-one)" : ""), ...(n(/^LinkedIn$/) ? ["LinkedIn messages: " + n(/^LinkedIn$/)] : []), "Calls: " + n(/Telefonata|Call di qualifica|Video call|Call \/ video/), "Visits / meetings / demos: " + n(INC), "New companies contacted: " + nuovi.length + (nuovi.length ? " – " + nuovi.map(i => nome({ "ID azienda": i })).join(", ") : ""),
     "Demo requests collected: " + RD.length + (RD.length ? " – " + RD.map(r => nome(r) + " (" + r.Prodotti + ")").join("; ") : ""), "Demos scheduled: " + DP.length + (DP.length ? " – " + DP.map(r => nome(r) + " – " + r.Prodotto + " on " + it(pd(r.Data))).join("; ") : "")];
   const neg = O.filter(o => aperta(o) && o.Fase !== "Lead").sort((x, y) => FASI.indexOf(y.Fase) - FASI.indexOf(x.Fase)), dt = s => pd(s) ? it(pd(s)) : "";
   const J = neg.map(o => "• " + nome(o) + " – " + pr(o) + q(o) + " – " + (FA[o.Fase] || o.Fase) + " – " + (val(o) ? $(val(o)) : "value TBD") + (dt(o["Chiusura prevista"]) ? " – expected close " + dt(o["Chiusura prevista"]) : "") + (o["Prossima azione"] ? " – next: " + t1(o["Prossima azione"]) + (dt(o["Data prossima azione"]) ? " (" + dt(o["Data prossima azione"]) + ")" : "") : ""));

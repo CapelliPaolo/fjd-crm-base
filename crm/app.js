@@ -1,11 +1,11 @@
-import * as B from "./base.js?v=12282110";
-import * as G from "./regole.js?v=12282110";
-import * as P from "./report.js?v=12282110";
-import * as Sc from "./schede.js?v=12282110";
-import * as K from "./calcoli.js?v=12282110";
-import * as Ve from "./vendite.js?v=12282110";
-import * as Se from "./settimana.js?v=12282110";
-import * as Ca from "./call.js?v=12282110";
+import * as B from "./base.js?v=12291015";
+import * as G from "./regole.js?v=12291015";
+import * as P from "./report.js?v=12291015";
+import * as Sc from "./schede.js?v=12291015";
+import * as K from "./calcoli.js?v=12291015";
+import * as Ve from "./vendite.js?v=12291015";
+import * as Se from "./settimana.js?v=12291015";
+import * as Ca from "./call.js?v=12291015";
 const { M, iso, pd } = B, $ = id => document.getElementById(id), it = s => { const d = pd(s); return d ? d.toLocaleDateString("it-IT") : ""; };
 function h(tag, p, ...k) { const e = document.createElement(tag); for (const a in p || {}) { const v = p[a]; if (a === "on") for (const n in v) e.addEventListener(n, v[n]); else if (a === "class") e.className = v; else if (a in e && a !== "list") e[a] = v; else e.setAttribute(a, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; }
 const col = (n, e) => { if (e) e.dataset.c = n; return e; };
@@ -39,12 +39,12 @@ function recapiti(a) {
   return { tel, mail, chi: chi.length ? chi : ref.slice(0, 1), nomi: con.map(c => c.Nome).filter(Boolean) };
 }
 const righeRec = a => { const r = recapiti(a); return [r.chi.length ? h("div", null, r.chi.join(" · ")) : null,
-  r.tel.length || r.mail.length ? h("div", { class: "azioni" }, r.tel.map(t => h("a", { class: "b", href: "tel:" + t.replace(/[^\d+]/g, "") }, t)), r.mail.map(m => h("a", { class: "b", href: "mailto:" + m, target: "_blank" }, m))) : h("p", { class: "nota" }, "Nessun recapito: cercalo sul sito e aggiungilo dalla scheda azienda.")]; };
+  r.tel.length || r.mail.length ? h("div", { class: "azioni" }, r.tel.map(t => h("a", { class: "b", href: "tel:" + t.replace(/[^\d+]/g, "") }, t)), r.mail.map(m => h("a", { class: "b", href: "mailto:" + m, target: "_blank" }, m))) : h("p", { class: "nota" }, "Nessun recapito: cercalo sul sito e aggiungilo con «Modifica dati» dalla scheda azienda.")]; };
 const luogo = a => [a.Comune, a.Provincia && "(" + a.Provincia + ")", a.Regione].filter(Boolean).join(" ");
 
 // ---------- Oggi ----------
 function coda(p) {
-  const l = p.richiami.map(r => ({ r, a: az(r["ID azienda"]), t: r["Ora inizio"] ? r.Tipo + " alle " + r["Ora inizio"] : r.Tipo === "Email" ? "Email" : "Richiamo" }));
+  const l = p.richiami.map(r => ({ r, a: az(r["ID azienda"]), t: r["Ora inizio"] ? r.Tipo + " alle " + r["Ora inizio"] : /^(Email|LinkedIn)$/.test(r.Tipo) ? r.Tipo : "Richiamo" }));
   return l.concat(G.daContattare(p, extra).map(x => ({ a: x.a, n: x.n, t: (G.eDealer(x.a) ? "Dealer" : "Cliente finale") + " · " + (x.senza ? "recapito da trovare" : x.n ? "tentativo " + (x.n + 1) : "contatto nuovo") })));
 }
 let ultimaReg = null;
@@ -68,7 +68,7 @@ function vOggi(p) {
   if (p.demo.length) out.push(h("section", { class: "sez" }, h("h2", null, "Demo di oggi"), h("div", { class: "lista" }, p.demo.map(r => h("div", null, h("span", null, h("b", null, nome(r)), h("br"), [r["Ora inizio"], r.Prodotto].filter(Boolean).join(" · "))))), h("p", { class: "nota" }, "Le demo avranno un'app a parte.")));
   if (p.orfani.length) out.push(h("section", { class: "card giallo" }, h("div", null, h("b", null, p.orfani.length + " aziende senza un prossimo passo."), " Richiami o metti in pausa?"), h("div", { class: "lista" }, p.orfani.slice(0, G.REGOLE.orfaniAlGiorno).map(a => { const u = p.ultimo[a["ID azienda"]];
     return h("div", { class: "pila" }, h("span", null, h("b", null, a.Azienda), h("br"), h("span", { class: "nota" }, it(u.Data) + " · " + u.Tipo + (u.Risultato ? ": " + String(u.Risultato).slice(0, 110) : ""))), h("div", { class: "azioni" },
-      btn("Richiama", "", e => lavora(e.target, async () => { const d = iso(G.piuLav(G.oggi(), 1)); await nuovaAtt({ az: a, tipo: "Telefonata", data: d, stato: "Da fare", obiettivo: "Riprendere il contatto" }); dico(a.Azienda + ": richiamo il " + it(d)); disegna(); })),
+      btn("Richiama", "", e => lavora(e.target, async () => { const d = iso(G.piuLav(G.oggi(), 1)); await nuovaAtt({ az: a, tipo: "Telefonata", data: d, stato: "Da fare", obiettivo: "Get back in touch" }); dico(a.Azienda + ": richiamo il " + it(d)); disegna(); })),
       btn("Pausa", "", e => lavora(e.target, async () => { await B.set("Aziende", a, { Stato: "In pausa" }); dico(a.Azienda + ": in pausa"); disegna(); })), btn("Apri", "", () => { scheda = a["ID azienda"]; V = "aziende"; disegna(); scrollTo(0, 0); }))); }))));
   return out;
 }
@@ -90,9 +90,9 @@ function cercaAz(scelta, crea) {
 function vRegistra(p) {
   if (!ctx) return [h("p", { class: "nota" }, "Cerca l'azienda per registrare un'attività fuori lista."), cercaAz(a => vai("registra", { a }), true)];
   const a = ctx.a, id = a["ID azienda"], vuoti = G.tentativi(M, id), rec = recapiti(a), D = ctx.f = ctx.f || { tipo: ctx.tipo || (ctx.r && G.TIPI.includes(ctx.r.Tipo) ? ctx.r.Tipo : "Telefonata"), data: iso(new Date()), contatto: (ctx.r && ctx.r.Contatto) || rec.nomi[0] || "", testo: "", cons: "", cl: classe(a), motivo: "", esito: "", passi: null, demo: false, prod: [] };
-  const mail = D.tipo === "Email", E = [mail ? "Email inviata" : "Non risponde", "Interessato", "Più avanti", "Non interessato"], NE = { "Più avanti": "Richiama più avanti" };
+  const primo = t => t === "Email" ? ["Email inviata"] : t === "LinkedIn" ? ["Messaggio LinkedIn inviato", "Non risponde"] : ["Non risponde"], E = [...primo(D.tipo), "Interessato", "Più avanti", "Non interessato"], NE = { "Più avanti": D.tipo === "LinkedIn" ? "Risentire più avanti" : "Richiama più avanti" };
   const inp = (k, pr) => { const e = h("input", { value: D[k], ...pr }); e.addEventListener("input", () => D[k] = e.value); return e; };
-  const tipo = sel(G.TIPI, D.tipo); tipo.addEventListener("change", () => { D.tipo = tipo.value; if ((tipo.value === "Email") !== mail) { D.esito = ""; D.passi = null; } disegna(); });
+  const tipo = sel(G.TIPI, D.tipo); tipo.addEventListener("change", () => { D.tipo = tipo.value; if (primo(tipo.value)[0] !== E[0]) { D.esito = ""; D.passi = null; } disegna(); });
   const scegli = e => { D.esito = e; const x = G.proposta(e, D.tipo, vuoti); D.pausa = !!x.pausa; D.perche = x.perche; D.passi = x.pausa ? [] : [{ tipo: x.tipo, data: x.data, ora: "", testo: x.testo }]; disegna(); };
   const passo = (s, i) => { const t = sel(G.TIPI, s.tipo), d = h("input", { type: "date", value: s.data }), o = h("input", { type: "time", value: s.ora }), x = h("input", { value: s.testo, placeholder: "Cosa fare" }); t.addEventListener("change", () => s.tipo = t.value); d.addEventListener("input", () => s.data = d.value); o.addEventListener("input", () => s.ora = o.value); x.addEventListener("input", () => s.testo = x.value);
     return h("div", { class: "passo" }, h("div", { class: "due" }, campo("Tipo", t), campo("Data", d), campo("Ora (facoltativa)", o), campo("Cosa fare", x)), h("div", null, btn("Togli", "", () => { D.passi.splice(i, 1); disegna(); }))); };
@@ -112,10 +112,10 @@ async function salva(a, D, vuoti) {
   if (!D.esito) throw Error("scegli com'è andata"); if (!pd(D.data)) throw Error("manca la data"); if (pd(D.data) > G.oggi()) throw Error("la data è nel futuro: usa il prossimo passo"); if (D.passi.some(s => !pd(s.data))) throw Error("manca la data del prossimo passo"); if (D.demo && !D.prod.length) throw Error("indica almeno un prodotto per la demo");
   const cam = cambi(a, D.cl); if (cam.testo && !D.motivo.trim()) { D.apri = true; disegna(); throw Error("scrivi il motivo del cambio di classificazione"); }
   const nota = [D.cons.trim() && "Considerations: " + D.cons.trim(), cam.testo && "Classificazione: " + cam.testo + ". Motivo: " + D.motivo.trim()].filter(Boolean).join("\n");
-  const no = D.esito === "Non risponde", base = no ? "Non risponde (tentativo " + (vuoti + 1) + " di " + G.REGOLE.tentativi + ")" : D.esito === "Email inviata" ? "Email inviata" : "", ris = [base, D.testo.trim()].filter(Boolean).join(". ") || D.esito;
+  const no = D.esito === "Non risponde", base = no ? "Non risponde (tentativo " + (vuoti + 1) + " di " + (D.tipo === "LinkedIn" ? 2 : G.REGOLE.tentativi) + ")" : G.inviato(D.esito) ? D.esito : "", ris = [base, D.testo.trim()].filter(Boolean).join(". ") || D.esito;
   let id = D.fatto; const r = ctx.r;
   if (!id) { if (r && r.Registro === "Attività") { await B.set("Interazioni", r, { Data: D.data, Stato: "Fatta", Tipo: D.tipo, Contatto: D.contatto, Esito: G.ESITO[D.esito], Risultato: ris, "Durata (h)": D.durata || "", Note: [r.Note, nota].filter(Boolean).join("\n") }); id = r.ID; }
-    else { id = await nuovaAtt({ az: a, tipo: D.tipo, data: D.data, stato: "Fatta", contatto: D.contatto, obiettivo: r ? pulisci(r.Obiettivo) : "Primo contatto", esito: G.ESITO[D.esito], risultato: ris, durata: D.durata, note: nota }); if (r) { await B.set("Interazioni", r, { Stato: "Fatta" }); const q = Sc.perRif(r.ID); if (q) await B.set("Interazioni", q, { "ID collegato": id }); } } D.fatto = id; }
+    else { id = await nuovaAtt({ az: a, tipo: D.tipo, data: D.data, stato: "Fatta", contatto: D.contatto, obiettivo: r ? pulisci(r.Obiettivo) : "First contact", esito: G.ESITO[D.esito], risultato: ris, durata: D.durata, note: nota }); if (r) { await B.set("Interazioni", r, { Stato: "Fatta" }); const q = Sc.perRif(r.ID); if (q) await B.set("Interazioni", q, { "ID collegato": id }); } } D.fatto = id; }
   while (D.passi.length) { const s = D.passi[0]; await nuovaAtt({ az: a, tipo: s.tipo, data: s.data, ora: s.ora, stato: "Da fare", contatto: D.contatto, obiettivo: s.testo, note: "Da " + id }); D.passi.shift(); }
   if (D.demo && !D.rd) { await B.fresh("Richieste demo"); D.rd = B.nextId("Richieste demo", "ID richiesta", "RD-"); const op = M["Opportunità"].filter(x => x["ID azienda"] === a["ID azienda"] && !/^(Vinta|Persa)$/.test(x.Fase)); await B.add("Richieste demo", { "ID richiesta": D.rd, Data: D.data, "ID azienda": a["ID azienda"], Azienda: a.Azienda, Tipo: /Golf|Sviluppi/.test(a.Vista) ? "Cliente" : "Dealer", Contatto: D.contatto, Prodotti: D.prod, Note: D.testo.trim(), Stato: "Aperta", Origine: id, Provincia: a.Provincia, "ID opportunità": op.length === 1 ? op[0]["ID opportunità"] : "" }); }
   const ch = { "Ultimo contatto": D.data }, i = ORD.indexOf(a.Stato || "Da verificare"); Object.assign(ch, cam.ch); if (D.pausa) ch.Stato = "In pausa"; else if (!cam.ch.Stato && !no && i >= 0 && i < 3) ch.Stato = "Contattato"; if (no) delete ch["Ultimo contatto"]; if (Object.keys(ch).length) await B.set("Aziende", a, ch);
@@ -169,8 +169,38 @@ const chi = p => p.chi === "Noi" ? "noi" : (p.chi || "").toLowerCase();
 const rigaProblema = (p, n) => h("div", null, h("span", null, n && [h("b", null, az(p.az).Azienda), h("br")], p.t, h("br"), h("span", { class: "nota" }, [p.st, chi(p) && "se ne occupa: " + chi(p), p.entro && "entro il " + it(p.entro) + (pd(p.entro) < G.oggi() ? " (scaduto)" : "")].filter(Boolean).join(" · "))), n && btn("Apri", "", () => apriAz(p.az)));
 
 // ---------- Aziende ----------
+// Modifica dei dati aziendali e dei contatti: si salvano solo i campi cambiati
+let mod = null;
+const CA1 = [["Azienda", "Nome"], ["Ragione sociale", "Ragione sociale"], ["Indirizzo", "Indirizzo"], ["CAP", "CAP"], ["Comune", "Comune"], ["Provincia", "Provincia (sigla)"], ["Regione", "Regione"]];
+const CA2 = [["Telefono", "Telefono", "tel"], ["Email", "Email", "email"], ["Sito web", "Sito web", "url"], ["PEC / Codice SDI", "PEC / Codice SDI"], ["Partita IVA", "Partita IVA"], ["Codice fiscale", "Codice fiscale"]];
+const CC = [["Nome", "Nome e cognome"], ["Ruolo", "Ruolo"], ["Telefono", "Telefono", "tel"], ["Email", "Email", "email"]];
+const mostra = v => v == null ? "" : String(v);
+function apriModifica(a) { const con = M.Contatti.filter(c => c["ID azienda"] === a["ID azienda"]); mod = { id: a["ID azienda"], a: {}, c: con.map(c => ({ id: c._id, v: {} })) }; disegna(); const i = document.querySelector("#vista input"); if (i) i.focus(); }
+async function salvaModifica() {
+  const pul = (o, riga) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v).trim()]).filter(([k, v]) => v !== mostra(riga[k]).trim())), id = mod.id;
+  if ("Azienda" in mod.a && !mod.a.Azienda.trim()) throw Error("il nome dell'azienda non può essere vuoto");
+  for (const v of [mod.a, ...mod.c.map(c => c.v)]) if (v.Email && v.Email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+/.test(v.Email.trim())) throw Error("controlla l'email " + v.Email.trim());
+  if (mod.a["Partita IVA"] && mod.a["Partita IVA"].trim() && /^(IT)?[\s\d]*$/i.test(mod.a["Partita IVA"].trim()) && mod.a["Partita IVA"].replace(/\D/g, "").length !== 11) throw Error("la partita IVA deve avere 11 cifre");
+  await B.fresh("Aziende"); await B.fresh("Contatti"); const a = az(id), ch = pul(mod.a, a); if (!a._id) throw Error("azienda non trovata nella Base"); let n = 0;
+  if (ch.Provincia) ch.Provincia = ch.Provincia.toUpperCase();
+  for (const x of mod.c) { const c = M.Contatti.find(y => y._id === x.id); if (!c) continue; const cc = pul(x.v, c); if ("Nome" in cc && !cc.Nome) throw Error("il nome del contatto non può essere vuoto"); if (cc.Ruolo) cc.Ruolo = [cc.Ruolo.replace(/,/g, " /")]; if (Object.keys(cc).length) { await B.set("Contatti", c, cc); n += Object.keys(cc).length; } }
+  if (Object.keys(ch).length) { await B.set("Aziende", a, ch); n += Object.keys(ch).length; }
+  // Il nome è ripetuto nelle altre tabelle: lo si allinea anche lì
+  if (ch.Azienda) for (const t of ["Contatti", "Interazioni", "Opportunità"]) for (const x of M[t].filter(y => y["ID azienda"] === id && y.Azienda !== ch.Azienda)) await B.set(t, x, { Azienda: ch.Azienda });
+  if (!n) throw Error("non hai cambiato nulla"); mod = null; dico("Dati aggiornati" + (B.live ? "" : " (prova)")); disegna(); scrollTo(0, 0);
+}
+function vModifica(a) {
+  const con = M.Contatti.filter(c => c["ID azienda"] === mod.id), leg = (o, riga, [k, t, tipo]) => { const e = h("input", { type: tipo === "url" ? "text" : tipo || "text", value: k in o ? o[k] : mostra(riga[k]) }); e.addEventListener("input", () => o[k] = e.value); return campo(t, e); };
+  const pers = [...new Set(["", ...G.PERSONE, a.Responsabile || ""])], rs = sel(pers, "Responsabile" in mod.a ? mod.a.Responsabile : a.Responsabile || ""); rs.addEventListener("change", () => mod.a.Responsabile = rs.value);
+  const nt = h("textarea", { rows: 6, value: "Dettagli commerciali" in mod.a ? mod.a["Dettagli commerciali"] : mostra(a["Dettagli commerciali"]) }); nt.addEventListener("input", () => mod.a["Dettagli commerciali"] = nt.value);
+  return [h("section", { class: "card" }, h("div", null, h("h2", null, "Modifica dati"), h("p", { class: "nota" }, a["ID azienda"] + " · " + a.Azienda)), leg(mod.a, a, CA1[0]), leg(mod.a, a, CA1[1]), leg(mod.a, a, CA1[2]), h("div", { class: "due" }, leg(mod.a, a, CA1[3]), leg(mod.a, a, CA1[4])), h("div", { class: "due" }, leg(mod.a, a, CA1[5]), leg(mod.a, a, CA1[6])), campo("Chi la segue", rs)),
+  col(1, h("section", { class: "card" }, h("h2", null, "Recapiti e dati fiscali"), CA2.map(x => leg(mod.a, a, x)), campo("Dettagli commerciali", nt))),
+  col(2, h("section", { class: "card" }, h("h2", null, "Contatti"), con.length ? con.map(c => { const s = mod.c.find(x => x.id === c._id) || (mod.c.push({ id: c._id, v: {} }), mod.c.at(-1)); return h("div", { class: "passo" }, leg(s.v, c, CC[0]), leg(s.v, c, CC[1]), h("div", { class: "due" }, leg(s.v, c, CC[2]), leg(s.v, c, CC[3]))); }) : h("p", { class: "nota" }, "Nessun contatto: aggiungilo dalla scheda con «+ Nuovo contatto»."))),
+  h("div", { class: "fine" }, btn("Salva le modifiche", "n g", e => lavora(e.target, salvaModifica)), btn("Annulla", "", () => { mod = null; disegna(); }))];
+}
 function vAziende() {
   if (!scheda) return [cercaAz(a => { scheda = a["ID azienda"]; disegna(); scrollTo(0, 0); }, true), btn("+ Nuova azienda", "", () => VE.nuova())];
+  if (mod && mod.id === scheda) return vModifica(az(scheda)); mod = null;
   const a = az(scheda), id = scheda, l = M.Interazioni.filter(r => r["ID azienda"] === id).sort((x, y) => (pd(y.Data) || 0) - (pd(x.Data) || 0)), ap = l.filter(r => r.Registro !== "Scheda incontro" && /^(Da fare|Da confermare|Confermata)$/.test(r.Stato)).reverse(), at = new Set(l.filter(r => r.Registro === "Attività" && r.Stato === "Fatta").map(r => r.Data)), fa = l.filter(r => r.Stato === "Fatta" && r.Registro !== "Scheda incontro" && !(r.Registro === "Appuntamento" && at.has(r.Data))), pb = Sc.problemi(id), si = Sc.schedeDi(id), op = M["Opportunità"].filter(o => o["ID azienda"] === id), con = M.Contatti.filter(c => c["ID azienda"] === id);
   const f = {}; const fi = (k, t, p) => campo(t, f[k] = h("input", p));
   const dt = h("details", null, h("summary", { style: "min-height:44px;font-weight:600;cursor:pointer" }, "+ Nuovo contatto"), h("div", { class: "due" }, fi("Nome", "Nome e cognome"), fi("Ruolo", "Ruolo"), fi("Email", "Email", { type: "email" }), fi("Telefono", "Telefono", { type: "tel" })), h("div", { style: "margin-top:10px" }, btn("Aggiungi", "n", e => lavora(e.target, async () => { const n = f.Nome.value.trim(); if (!n) throw Error("scrivi il nome"); if (con.some(c => String(c.Nome).toLowerCase() === n.toLowerCase())) throw Error("contatto già presente"); await B.fresh("Contatti"); await B.add("Contatti", { "ID contatto": B.nextId("Contatti", "ID contatto", "C-"), "ID azienda": id, Azienda: a.Azienda, Nome: n, Ruolo: f.Ruolo.value.trim() ? [f.Ruolo.value.trim().replace(/,/g, " /")] : "", Email: f.Email.value.trim(), Telefono: f.Telefono.value.trim(), Principale: "No" }); dico("Contatto aggiunto"); disegna(); }))));
@@ -178,7 +208,7 @@ function vAziende() {
   const sc = btn("Salva classificazione", "n", e => lavora(e.target, async () => { const c = cambi(a, K.cl); if (!c.testo) throw Error("non hai cambiato nulla"); if (!K.motivo.trim()) throw Error("scrivi il motivo");
     await B.set("Aziende", a, c.ch); const u = fa[0], riga = "Classificazione: " + c.testo + ". Motivo: " + K.motivo.trim() + " (" + it(iso(new Date())) + ")";
     if (u) await B.set("Interazioni", u, { Note: [u.Note, riga].filter(Boolean).join("\n") }); else await B.set("Aziende", a, { "Motivo priorità": [a["Motivo priorità"], riga].filter(Boolean).join("\n") }); kl = null; dico("Classificazione aggiornata"); disegna(); }));
-  return [btn("← Cerca un'altra azienda", "", () => { scheda = null; disegna(); }), h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [id, a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a)].filter(Boolean).join(" · "))), righeRec(a), bloccoClasse(a, K, sc), btn("Registra un'attività", "p", () => vai("registra", { a })), btn("Nuova scheda incontro", "", () => SCH.apri(a)), dt),
+  return [btn("← Cerca un'altra azienda", "", () => { scheda = null; disegna(); }), h("section", { class: "card" }, h("div", null, h("h3", null, a.Azienda), h("p", { class: "nota" }, [id, a["Priorità proposta"] && "Priorità " + a["Priorità proposta"], a.Vista, luogo(a), G.collega(a) && "seguita da " + G.collega(a)].filter(Boolean).join(" · "))), righeRec(a), btn("Modifica dati", "", () => apriModifica(a)), bloccoClasse(a, K, sc), btn("Registra un'attività", "p", () => vai("registra", { a })), btn("Nuova scheda incontro", "", () => SCH.apri(a)), dt),
   col(1, h("i", { hidden: true })), pb.length ? h("section", { class: "sez" }, h("h2", null, "Problemi aperti"), h("div", { class: "lista giallo" }, pb.map(q => rigaProblema(q)))) : null,
   si.length ? h("section", { class: "sez" }, h("h2", null, "Schede incontro"), h("div", { class: "lista" }, si.map(r => h("div", null, h("span", null, h("b", null, it(r.Data) + " · " + r.Tipo), h("br"), h("span", { class: "nota" }, r.ID + " · " + ({ "Fatta": "completata", "Da fare": "preparata" }[r.Stato] || "bozza"))), h("div", { class: "azioni" }, btn("Apri", "", () => SCH.apri(a, null, r)), btn("Scheda", "", () => SCH.report(r))))))) : null,
   h("section", { class: "sez" }, h("h2", null, "Opportunità"), op.length ? h("div", { class: "lista" }, op.map(VE.riga)) : null, btn("+ Nuova opportunità", "", () => VE.apri(null, a))),
@@ -219,6 +249,6 @@ async function aggiorna() { if (V !== "oggi" || document.hidden || !B.live) retu
 async function rileggi() { if (!B.live) return; try { for (const t of ["Interazioni", "Opportunità", "Aziende", "Temi Kea", "Parametri"]) await B.fresh(t); if (V === "call") disegna(); } catch (e) { console.warn(e); } }
 function creaPagina() { document.querySelector("header").hidden = true; $("barra").hidden = true; $("vista").replaceChildren(h("section", { class: "card" }, h("h3", null, "CRM quotidiano"), h("div", null, "Collegato alla Base. Aggiungilo alla pagina per usarlo dalla barra a sinistra."), btn("Aggiungi alla pagina", "p", e => lavora(e.target, async () => { await B.aggiungiPagina(); })))); }
 function disegna() { const p = G.piano(M, saltati()); testata(p); const f = { oggi: vOggi, registra: vRegistra, aziende: vAziende, chiusura: vChiusura, pipeline: VE.vista, call: CA.vista, nuova: VE.vNuova, scheda: SCH.vista }[V]; impagina(f(p).flat().filter(Boolean)); clearTimeout(tC); tC = setTimeout(cru, 8000); }
-document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); if (b.dataset.v === "call") { CA.azzera(); rileggi(); } scheda = null; vai(b.dataset.v); }));
+document.querySelectorAll("#schede button").forEach(b => b.addEventListener("click", () => { if (b.dataset.v === "chiusura") { R = null; chiude = "g"; SE.azzera(); } if (b.dataset.v === "pipeline") VE.chiudi(); if (b.dataset.v === "call") { CA.azzera(); rileggi(); } scheda = null; mod = null; vai(b.dataset.v); }));
 try { await B.load(); if (B.daAggiungere()) creaPagina(); else { disegna(); setInterval(aggiorna, 18e5); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - letto > 3e5) aggiorna(); }); } window.__crm = { B, G, P, M, K }; }
 catch (e) { console.error(e); $("vista").replaceChildren(h("p", null, "Non riesco a leggere la Base: " + (e && e.message || e))); }

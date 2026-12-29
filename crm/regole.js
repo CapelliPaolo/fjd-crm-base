@@ -1,12 +1,16 @@
 // Ritmo di prospezione: tutte le regole stanno qui.
-import { pd, iso } from "./base.js?v=12282110";
+import { pd, iso } from "./base.js?v=12291015";
 export const REGOLE = { nuoviAlGiorno: 10, dealerAlGiorno: 5, richiamoGg: 3, piuAvantiSettimane: 2, tentativi: 3, orfaniAlGiorno: 5 };
-export const TIPI = ["Telefonata", "Email", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Demo / prova", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
+export const TIPI = ["Telefonata", "Email", "LinkedIn", "Video call", "Incontro", "Call di qualifica", "Visita dealer", "Visita utilizzatore", "Sopralluogo", "Demo / prova", "Offerta", "Consegna", "Avviamento macchine", "Fiera / evento", "Formazione / onboarding", "Riunione interna FJD", "Altro"];
 export const PRODOTTI = ["RCM01", "Rough Ranger (RM21 Pro)", "FRX", "Titan", "GM22S", "PaintMaster Pro", "PaintMaster Mini", "Robot tosaerba (modello da definire)"];
 // Classificazione: elenchi chiusi. Il ruolo aggiorna anche la Vista, che decide l'ordine delle chiamate.
 export const RUOLO = { "End user golf": "Golf e campi pratica", "End user calcio": "Sviluppi futuri", "Dealer di zona": "Dealer territoriali", "Dealer chiave": "Dealer territoriali", "Nuovo dealer candidato (uscita B)": "Dealer territoriali", "Distributore nazionale": "Distributori nazionali", "Partner strategico": "Partner chiave", "Istituzione": "Partner chiave", "Archivio": "" };
 export const STATI = ["Da verificare", "Contattato", "Interessato", "In trattativa", "Demo da pianificare", "In pausa", "Scartato", "Firmato / cliente"];
 export const MARCHI = ["Toro", "John Deere", "Jacobsen", "Ransomes", "Husqvarna", "Kress", "Grillo", "Kubota", "ECHO Robotics", "Stihl"];
+// Aziende seguite da un collega FJD: restano nel CRM ma non entrano nei contatti nuovi né nei solleciti
+export const PERSONE = ["Paolo Capelli", "Eric Dong", "Ann Xuan"];
+export const collega = a => /^(Eric|Ann)\b/.test(a.Responsabile || "") ? a.Responsabile : "";
+export const inviato = e => /inviat[ao]$/.test(e || "");
 export const haRecapito = (M, a, idx) => String(a.Telefono || "").replace(/\D/g, "").length > 5 || /@/.test(a.Email || "") || !!idx[a["ID azienda"]];
 // I contatti nuovi del giorno si dividono in due gruppi: potenziali dealer e clienti finali (golf club, società e associazioni sportive)
 export const eDealer = a => /Dealer|Distributore/i.test(a.Ruolo || "") || /^(Dealer|Distributori|Operatori)/.test(a.Vista || "") || Object.keys(a).some(k => /^Marchi robot rivenduti/.test(k) && a[k]);
@@ -45,7 +49,7 @@ export function piano(M, saltati = []) {
   const nuovi = [], orfani = [];
   for (const a of M.Aziende) { if (FUORI.includes(a.Stato)) continue; const id = a["ID azienda"], z = by[id];
     if (z && z.aperti) continue;
-    if (altrui[id]) continue;
+    if (altrui[id] || collega(a)) continue;
     if (z && z.vere) { orfani.push(a); continue; }
     const g = gruppo(a);
     if (z && z.vuoti.length) { const u = new Date(Math.max(...z.vuoti)); if (piuLav(u, REGOLE.richiamoGg) > t) continue; nuovi.push({ a, g: g < 0 ? 4 : g, n: z.vuoti.length }); continue; }
@@ -71,15 +75,19 @@ export function daContattare(p, extra = 0) {
 }
 // Prossimo passo proposto per ogni esito
 export function proposta(esito, tipo, vuoti) {
-  const t = oggi();
+  const t = oggi(), li = tipo === "LinkedIn";
+  if (esito === "Messaggio LinkedIn inviato") return { tipo: "LinkedIn", data: iso(piuLav(t, 5)), testo: "Check the reply on LinkedIn", perche: "Controllo della risposta dopo 5 giorni lavorativi." };
+  if (esito === "Non risponde" && li) return vuoti + 1 >= 2
+    ? { pausa: true, perche: "Due messaggi LinkedIn senza risposta: l'azienda va in pausa." }
+    : { tipo: "LinkedIn", data: iso(piuLav(t, 5)), testo: "Second LinkedIn message", perche: "Nessuna risposta: un secondo messaggio dopo 5 giorni lavorativi." };
   if (esito === "Non risponde") return vuoti + 1 >= REGOLE.tentativi
-    ? { tipo: "Email", data: iso(piuLav(t, 1)), testo: "Email dopo " + REGOLE.tentativi + " telefonate senza risposta", perche: "Terzo tentativo a vuoto: si passa all'email." }
-    : { tipo: "Telefonata", data: iso(piuLav(t, REGOLE.richiamoGg)), testo: "Richiamo", perche: "Tentativo " + (vuoti + 1) + " di " + REGOLE.tentativi + ": richiamo dopo " + REGOLE.richiamoGg + " giorni lavorativi." };
+    ? { tipo: "Email", data: iso(piuLav(t, 1)), testo: "Email after " + REGOLE.tentativi + " unanswered calls", perche: "Terzo tentativo a vuoto: si passa all'email." }
+    : { tipo: "Telefonata", data: iso(piuLav(t, REGOLE.richiamoGg)), testo: "Follow-up", perche: "Tentativo " + (vuoti + 1) + " di " + REGOLE.tentativi + ": richiamo dopo " + REGOLE.richiamoGg + " giorni lavorativi." };
   if (esito === "Email inviata") return vuoti >= REGOLE.tentativi
     ? { pausa: true, perche: "Dopo " + REGOLE.tentativi + " telefonate a vuoto e l'email, l'azienda va in pausa." }
-    : { tipo: "Telefonata", data: iso(piuLav(t, REGOLE.richiamoGg)), testo: "Richiamo dopo email", perche: "Richiamo dopo " + REGOLE.richiamoGg + " giorni lavorativi." };
-  if (esito === "Interessato") return { tipo: "Video call", data: iso(piuLav(t, 5)), testo: "Approfondimento", perche: "Entro una settimana. Con l'ora indicata diventa un appuntamento." };
-  if (esito === "Più avanti") return { tipo: "Telefonata", data: iso(piuSett(t, REGOLE.piuAvantiSettimane)), testo: "Richiamo", perche: "Dopo " + REGOLE.piuAvantiSettimane + " settimane, se il cliente non indica una data." };
+    : { tipo: "Telefonata", data: iso(piuLav(t, REGOLE.richiamoGg)), testo: "Call after the email", perche: "Richiamo dopo " + REGOLE.richiamoGg + " giorni lavorativi." };
+  if (esito === "Interessato") return { tipo: "Video call", data: iso(piuLav(t, 5)), testo: "In-depth discussion", perche: "Entro una settimana. Con l'ora indicata diventa un appuntamento." };
+  if (esito === "Più avanti") return { tipo: li ? "LinkedIn" : "Telefonata", data: iso(piuSett(t, REGOLE.piuAvantiSettimane)), testo: "Follow-up", perche: "Dopo " + REGOLE.piuAvantiSettimane + " settimane, se il cliente non indica una data." };
   return { pausa: true, perche: "L'azienda va in pausa ed esce dalla lista quotidiana." };
 }
-export const ESITO = { "Non risponde": "", "Email inviata": "", "Interessato": "Impegno ottenuto", "Più avanti": "Impegno parziale", "Non interessato": "Nessun impegno" };
+export const ESITO = { "Non risponde": "", "Email inviata": "", "Messaggio LinkedIn inviato": "", "Interessato": "Impegno ottenuto", "Più avanti": "Impegno parziale", "Non interessato": "Nessun impegno" };
